@@ -1,0 +1,31 @@
+{
+  "name": "askai-workspace",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A private conversational workspace with Gemini and a local college demo.",
+  "engines": { "node": ">=24.0.0" },
+  "scripts": {
+    "start": "node start.mjs",
+    "build": "vite build --config frontend/vite.config.js && node scripts/build-server.mjs",
+    "dev:ui": "vite --config frontend/vite.config.js",
+    "dev:api": "node --watch backend/server.js",
+    "setup:mysql": "npm install --prefix backend/mysql",
+    "test": "node --test tests/*.test.js"
+  },
+  "dependencies": {
+    "@fontsource/instrument-serif": "5.3.0",
+    "@fontsource/inter": "5.3.0",
+    "express": "5.3.0",
+    "lucide-react": "0.562.0",
+    "react": "18.3.1",
+    "react-dom": "18.3.1",
+    "react-markdown": "10.1.0"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "4.3.5",
+    "esbuild": "0.27.4",
+    "tailwindcss": "4.3.5",
+    "vite": "8.3.6"
+  }
+}
