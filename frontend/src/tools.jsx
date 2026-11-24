@@ -1,0 +1,113 @@
+import React from 'react'
+import {
+  ArrowLeft, ArrowRight, ArrowUpRight, BookOpenCheck, Braces, Bug, FileText,
+  Mail, MessageSquare, PencilLine, CodeXml,
+} from 'lucide-react'
+import { tools, toolDraft } from '../../shared/tools.js'
+
+const icons = {
+  summary: FileText, chat: MessageSquare, 'quiz-generator': BookOpenCheck, 'code-generator': Braces,
+  'code-explainer': CodeXml, 'bug-fixer': Bug, 'email-generator': Mail, 'text-rewriter': PencilLine,
+}
+const categories = { Student: 'lavender', Developer: 'mint', Professional: 'peach', General: 'lavender' }
+const directory = [
+  { id: 'summary', name: 'Notes Summarizer', category: 'Student', description: 'Condense lecture notes into an overview, key points or study notes.' },
+  ...tools,
+  { id: 'chat', name: 'AI Chat', category: 'General', description: 'Ask a question and work through the answer in a conversation.' },
+]
+
+export function ToolsDirectory({ open }) {
+  return (
+    <section className="page-width tool-page directory-page">
+      <header className="directory-heading">
+        <div>
+          <h1>AI <em>tools</em></h1>
+          <p className="page-lead">One AI. Endless Possibilities.</p>
+        </div>
+        <img src="/aster.png" alt="" width="80" height="80" />
+      </header>
+      {Object.entries(categories).map(([category, tone]) => (
+        <section key={category} className="tool-group" aria-label={category + ' tools'}>
+          <h2>{category} tools</h2>
+          <div className="directory-grid">
+            {directory.filter((entry) => entry.category === category).map((entry) => {
+              const Icon = icons[entry.id]
+              return (
+                <button key={entry.id} className="directory-card" onClick={() => open(entry.id)}
+                  aria-labelledby={'name-' + entry.id} aria-describedby={'desc-' + entry.id}>
+                  <span className={'starter-icon ' + tone}><Icon size={18} strokeWidth={1.7} /></span>
+                  <span className="directory-copy">
+                    <strong id={'name-' + entry.id}>{entry.name}</strong>
+                    <small id={'desc-' + entry.id}>{entry.description}</small>
+                  </span>
+                  <ArrowUpRight className="card-arrow" size={14} aria-hidden="true" />
+                </button>
+              )
+            })}
+          </div>
+        </section>
+      ))}
+    </section>
+  )
+}
+
+export function ToolForm({ tool, draft, change, run, busy, error, session, back, connect, signIn }) {
+  const Icon = icons[tool.id]
+  const needsSignIn = session.user.guest && session.connected
+  function updateOption(key, value) {
+    change({ ...draft, options: { ...draft.options, [key]: value } })
+  }
+  return (
+    <section className="page-width tool-page task-page">
+      <button type="button" className="back-link" onClick={back} disabled={busy}>
+        <ArrowLeft size={15} /> All tools
+      </button>
+      <div className={'starter-icon task-icon ' + categories[tool.category]}><Icon size={23} strokeWidth={1.7} /></div>
+      <h1>{tool.name}</h1>
+      <p className="page-lead">{tool.description}</p>
+      <form className="panel form" onSubmit={(event) => { event.preventDefault(); run() }}>
+        <div className="panel-header">
+          <label htmlFor="tool-source">{tool.label}</label>
+          <button type="button" className="soft-button" disabled={busy} onClick={() => change(toolDraft(tool, true))}>
+            Use example
+          </button>
+        </div>
+        <textarea id="tool-source" rows={tool.code ? 8 : 5} required disabled={busy}
+          className={tool.code ? 'code-input' : undefined} spellCheck={!tool.code}
+          maxLength={tool.maxLength} value={draft.message} placeholder={tool.placeholder}
+          onChange={(event) => change({ ...draft, message: event.target.value })} />
+        <div className="source-count">{draft.message.length.toLocaleString()} / {tool.maxLength.toLocaleString()} characters</div>
+        <div className="form-grid tool-options">
+          {tool.fields.map((field) => (
+            <div key={field.key} className={'tool-option' + (field.multiline ? ' wide-field' : '')}>
+              <label htmlFor={'tool-' + field.key}>{field.label}{field.choices ? '' : ' (optional)'}</label>
+              {field.choices ? (
+                <select id={'tool-' + field.key} value={draft.options[field.key]} disabled={busy} onChange={(event) => updateOption(field.key, event.target.value)}>
+                  {field.choices.map((value) => <option key={value}>{value}</option>)}
+                </select>
+              ) : field.multiline ? (
+                <textarea id={'tool-' + field.key} rows={2} maxLength={field.maxLength} placeholder={field.placeholder}
+                  value={draft.options[field.key]} disabled={busy} onChange={(event) => updateOption(field.key, event.target.value)} />
+              ) : (
+                <input id={'tool-' + field.key} maxLength={field.maxLength} placeholder={field.placeholder}
+                  value={draft.options[field.key]} disabled={busy} onChange={(event) => updateOption(field.key, event.target.value)} />
+              )}
+            </div>
+          ))}
+        </div>
+        {session.mode === 'demo' && (
+          <p className="field-help tool-help">
+            Local demo runs the built-in example.{' '}
+            <button type="button" disabled={busy} onClick={needsSignIn ? signIn : connect}>
+              {needsSignIn ? 'Sign in' : 'Connect Gemini'}
+            </button>{' '}to use your own input and settings.
+          </p>
+        )}
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="primary fit" disabled={busy || !draft.message.trim()}>
+          {busy ? 'Preparing answer…' : tool.action}<ArrowRight size={16} />
+        </button>
+      </form>
+    </section>
+  )
+}

@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>AskAI · BCA project report</title>
+<style>
+@page{size:A4;margin:0}*{box-sizing:border-box}html{background:#e9e7e2}body{margin:0;color:#25242c;font:10.3pt/1.48 Arial,sans-serif}article{width:210mm;height:297mm;background:#fdfcf9;position:relative;margin:6mm auto;padding:14mm 17mm 16mm;break-after:page}article:last-child{break-after:auto}header,footer{display:flex;align-items:center;justify-content:space-between;color:#655f70;font-size:8pt}header{padding-bottom:3mm;border-bottom:.3mm solid #dcd8e3}footer{position:absolute;bottom:9mm;left:17mm;right:17mm;padding-top:2.5mm;border-top:.3mm solid #dcd8e3}.wordmark{font:italic bold 15pt Georgia,serif;color:#504397}.title{display:flex;align-items:center;gap:6mm;margin:8mm 0 5mm}.title img{width:22mm;height:22mm}.title h1{font-size:42pt;line-height:1}.title p{margin:1.5mm 0 0;font-size:10pt;color:#675e73}h1,h2,h3,p,ul,ol,figure{margin:0}h1,h2{font-family:Georgia,serif;letter-spacing:-.65pt;font-weight:normal}h1{font-size:28pt;line-height:1.08;margin:7mm 0 2.5mm}h2{font-size:16.5pt;line-height:1.2;margin:6mm 0 2.4mm;color:#443878}h3{font-size:10pt;margin:3mm 0 1mm}.lead{font-size:13pt;line-height:1.4;max-width:164mm}.muted,.caption{color:#625e68}.caption{font-size:8.8pt;margin:2mm 0}.box{padding:4mm 5mm;background:#f0ecf7;border-left:1mm solid #7766b6;border-radius:1.5mm}.box b{color:#493c80}.grid{display:grid;grid-template-columns:1fr 1fr;gap:6mm}.grid p{font-size:9.7pt}ul,ol{padding-left:5mm}li{margin:1.1mm 0}table{width:100%;border-collapse:collapse;margin:2.5mm 0 0;font-size:9.3pt}th,td{text-align:left;padding:2.1mm 2.4mm;border-bottom:.23mm solid #dedbe2;vertical-align:top}th{font-size:8.4pt;color:#463b73;background:#eeeaf4}td:first-child{font-weight:600;white-space:nowrap}code{font:8.8pt Consolas,monospace;color:#4b4176}a{color:#50439b}svg{width:100%;display:block}.node{fill:#f3f0f9;stroke:#b5a9cf;stroke-width:1.2}.node2{fill:#eef4ef;stroke:#a4bcad;stroke-width:1.2}.line{fill:none;stroke:#787183;stroke-width:1.5}.arrow{fill:#787183}.nt{fill:#302c3a;font:600 13px Arial,sans-serif}.sub{fill:#5d5766;font:11px Arial,sans-serif}.small{font-size:9pt}.compact li{margin:1.7mm 0}.refs{font-size:8.7pt;line-height:1.6}.graph{border:1px solid #dedbe2;border-radius:2mm;background:#fffefa;padding:2.8mm}.pass{color:#355c49;font-weight:bold}.footnote{margin-top:3mm;color:#5f5968;font-size:9pt}
+@media print{html{background:transparent}article{margin:0;-webkit-print-color-adjust:exact;print-color-adjust:exact}}
+</style></head><body>
+
+<article><header><span class="wordmark">AskAI</span><span>BCA minor project · Technical report</span></header>
+<div class="title"><img src="../frontend/public/aster.png" alt=""><div><h1>AskAI</h1><p>One AI. Endless Possibilities.</p></div></div>
+<p class="lead">Design and development of an AI-powered personal assistant using generative AI and web technologies</p>
+<h2>Abstract</h2><p>AskAI brings eight study, development and writing tools into one workspace. React collects the inputs for each task. Express checks the account and sends the input and task instructions to one Gemini service. Each result opens as a private conversation. Students can present the built-in examples and summarise their own notes offline.</p>
+<div class="grid"><div><h2>Problem</h2><p>A student may read a passage, look up a difficult idea and write revision notes in separate tools. Reconstructing the original question and its source later takes extra effort.</p></div>
+<div><h2>Objective</h2><p>Keep source text, questions and answers together in a searchable, account-owned conversation. Let each student choose the style and length of explanations.</p></div></div>
+<h2>Functional requirements</h2>
+<table><thead><tr><th>Capability</th><th>Observable behaviour</th></tr></thead><tbody>
+<tr><td>Accounts</td><td>Register from a guest workspace, sign in and reopen saved chats.</td></tr>
+<tr><td>Conversation</td><td>Ask a question, send a follow-up, search, rename and delete chats.</td></tr>
+<tr><td>Document study</td><td>Paste or upload UTF-8 text or Markdown, select a format and retain the source with its summary.</td></tr>
+<tr><td>AI tools</td><td>Generate quizzes, generate or explain code, diagnose bugs, draft emails and rewrite text. Each form offers a worked example.</td></tr>
+<tr><td>Accessibility</td><td>Dictate into an editable draft, read answers aloud and change the theme.</td></tr>
+<tr><td>Usage</td><td>View daily requests, model tokens and the allowance for the account's plan.</td></tr>
+</tbody></table>
+<h2>Operating modes</h2><div class="box"><b>Local demo</b> gives worked examples and extracts sentences from the student's own notes. <b>Live Gemini</b> generates responses to new questions after the server owner adds a key and the student signs in.</div>
+<footer><span>AskAI · Scope and requirements</span><span>1 / 4</span></footer></article>
+
+<article><header><span class="wordmark">AskAI</span><span>System design</span></header>
+<h1>How a question becomes a reply</h1><p class="muted">The server handles the account session, model request and database writes.</p>
+<h2>Data flow</h2><figure class="graph"><svg viewBox="0 0 660 183" role="img" aria-label="Browser sends a prompt to Express, which loads context from the database, sends the request to Gemini or the local processor, saves the exchange and returns it.">
+<defs><marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrow" d="M0 0L10 5L0 10z"/></marker></defs>
+<rect class="node" x="7" y="71" width="142" height="48" rx="8"/><text class="nt" text-anchor="middle" x="78" y="91">React browser</text><text class="sub" text-anchor="middle" x="78" y="107">Draft and transcript</text>
+<path class="line" d="M150 94H233" marker-start="url(#arrow)" marker-end="url(#arrow)"/><text class="sub" x="168" y="83">JSON</text>
+<rect class="node" x="235" y="68" width="154" height="53" rx="8"/><text class="nt" text-anchor="middle" x="312" y="90">Express server</text><text class="sub" text-anchor="middle" x="312" y="106">Session and context</text>
+<path class="line" d="M390 81H424V29H486" marker-start="url(#arrow)" marker-end="url(#arrow)"/><path class="line" d="M390 95H486" marker-start="url(#arrow)" marker-end="url(#arrow)"/><path class="line" d="M390 110H424V157H486" marker-start="url(#arrow)" marker-end="url(#arrow)"/>
+<rect class="node2" x="487" y="7" width="161" height="44" rx="7"/><text class="nt" x="567" y="25" text-anchor="middle">Relational database</text><text class="sub" x="567" y="41" text-anchor="middle">Read and save history</text>
+<rect class="node" x="487" y="73" width="161" height="44" rx="7"/><text class="nt" x="567" y="91" text-anchor="middle">Gemini API</text><text class="sub" x="567" y="107" text-anchor="middle">Generate a live reply</text>
+<rect class="node2" x="487" y="134" width="161" height="44" rx="7"/><text class="nt" x="567" y="152" text-anchor="middle">Local processor</text><text class="sub" x="567" y="168" text-anchor="middle">Examples and extraction</text>
+</svg></figure>
+<ol class="compact"><li>The browser submits a draft and request ID. A tool form adds its tool ID and settings. A follow-up identifies its conversation.</li><li>Express checks ownership, validates the input and reserves one request against the daily allowance.</li><li>For a new tool request, the server selects the matching instructions and sends the form values to Gemini. For chat follow-ups, it includes up to six recent exchanges within a 24,000-character history budget.</li><li>The server saves the input, answer and usage together. A retry with the same request ID and settings reuses a completed result.</li></ol>
+<h2>Use cases</h2><figure class="graph"><svg viewBox="0 0 660 137" role="img" aria-label="A guest can try examples and summaries. A registered user can manage private chats, set preferences and use live AI when configured. An administrator views aggregate usage.">
+<rect class="node" x="184" y="4" width="461" height="129" rx="7"/><text class="sub" x="196" y="20">AskAI workspace</text>
+<text class="nt" x="12" y="44">Guest</text><text class="nt" x="12" y="79">Registered user</text><text class="nt" x="12" y="114">Administrator</text>
+<path class="line" d="M112 40H260M112 75H260M112 110H260"/><ellipse class="node2" cx="425" cy="40" rx="165" ry="14"/><ellipse class="node2" cx="425" cy="75" rx="165" ry="14"/><ellipse class="node2" cx="425" cy="110" rx="165" ry="14"/>
+<text class="sub" text-anchor="middle" x="425" y="44">Try examples and summarise supplied notes</text><text class="sub" text-anchor="middle" x="425" y="79">Ask live questions and manage private work</text><text class="sub" text-anchor="middle" x="425" y="114">Inspect aggregate installation usage</text>
+</svg></figure>
+<p class="footnote">A registered administrator also has ordinary account features. The server owner assigns admin and Pro access by registered account ID.</p>
+<footer><span>AskAI · Architecture and actors</span><span>2 / 4</span></footer></article>
+
+<article><header><span class="wordmark">AskAI</span><span>Implementation</span></header>
+<h1>Data ownership and storage</h1><p class="muted">The same six-table schema supports the built-in SQLite workspace and the optional MySQL installation.</p>
+<h2>Entity relationships</h2><figure class="graph"><svg viewBox="0 0 660 206" role="img" aria-label="A user owns sessions, preferences, conversations and usage logs. A conversation owns its messages.">
+<rect class="node" x="254" y="4" width="152" height="36" rx="6"/><text class="nt" x="330" y="26" text-anchor="middle">users</text>
+<path class="line" d="M330 40V60M81 60H579M81 60V89M247 60V89M410 60V89M579 60V89"/>
+<g class="sub"><text x="88" y="81">0 to many</text><text x="254" y="81">0 or 1</text><text x="417" y="81">0 to many</text><text x="586" y="81">0 to many</text></g>
+<rect class="node2" x="7" y="90" width="148" height="34" rx="5"/><rect class="node2" x="169" y="90" width="156" height="34" rx="5"/><rect class="node2" x="334" y="90" width="152" height="34" rx="5"/><rect class="node2" x="505" y="90" width="148" height="34" rx="5"/>
+<g class="nt" text-anchor="middle"><text x="81" y="112">sessions</text><text x="247" y="112">user_preferences</text><text x="410" y="112">conversations</text><text x="579" y="112">usage_logs</text></g>
+<path class="line" d="M410 124V164"/><text class="sub" x="421" y="149">many per conversation</text>
+<rect class="node2" x="334" y="164" width="152" height="34" rx="5"/><text class="nt" x="410" y="186" text-anchor="middle">messages</text>
+</svg></figure>
+<table><thead><tr><th>Entity</th><th>Key or relationship</th><th>Contents</th></tr></thead><tbody>
+<tr><td>users</td><td>Account ID</td><td>Name, login email, salted password hash</td></tr>
+<tr><td>sessions</td><td>Token hash → user</td><td>Login expiry and session owner</td></tr>
+<tr><td>user_preferences</td><td>User ID</td><td>Style, length, occupation and interests</td></tr>
+<tr><td>conversations</td><td>Chat ID → user</td><td>Title and activity timestamps</td></tr>
+<tr><td>messages</td><td>Chat ID + sequence</td><td>Speaker, text, engine and order</td></tr>
+<tr><td>usage_logs</td><td>User ID + request ID</td><td>Request state, kind, engine and tokens</td></tr>
+</tbody></table>
+<h2>Non-functional requirements</h2><ul class="compact"><li><b>Account isolation.</b> Session cookies are HTTP-only. Reads, edits and model context are scoped to the authenticated owner.</li><li><b>Reliable retries.</b> A database reservation prevents overlapping generations for one account. A failed generation releases its reservation.</li><li><b>Bounded use.</b> Chat input is limited to 6,000 characters. A document can contain up to 24,000. The server enforces each account's daily allowance.</li></ul>
+<footer><span>AskAI · Relational model and constraints</span><span>3 / 4</span></footer></article>
+
+<article><header><span class="wordmark">AskAI</span><span>Verification and demonstration</span></header>
+<h1>Evidence for the presentation</h1>
+<p class="muted">The test suite uses isolated SQLite databases. Provider tests inject controlled Gemini responses so that errors and retries can be reproduced.</p>
+<h2>Acceptance checks</h2><table><thead><tr><th>Area</th><th>Observed result</th></tr></thead><tbody>
+<tr><td>Accounts and history</td><td>Guest registration retained its chats. Re-login restored preferences and history. A second account could not open or modify the first account's chat.</td></tr>
+<tr><td>Usage and retries</td><td>A duplicate submission produced one exchange and one usage entry. A failed generation could be retried. The daily limit rejected further work.</td></tr>
+<tr><td>Tool prompts</td><td>All six specialised forms sent distinct instructions and their selected settings to one simulated Gemini model. Follow-ups included the saved input and answer.</td></tr>
+<tr><td>Browser workflows</td><td>Desktop and mobile Chrome rendered the built app. Upload, search, rename, delete, theme switching, TXT download and printable PDF output were exercised.</td></tr>
+</tbody></table>
+<h2>A three-minute demonstration</h2><ol class="compact"><li><b>Quiz.</b> Open <i>AI tools</i>, choose <i>Quiz Generator</i> and select <i>Use example</i>. Generate the quiz and show the answer key.</li><li><b>Debug.</b> Run the Bug Fixer example. Show how a one-character loop change fixes the incorrect sum.</li><li><b>Summarise.</b> Paste your own class notes in the summariser. Generate key points and reopen them from history.</li><li><b>Explain the integration.</b> Open Usage to show the requests. With Gemini configured, sign in, try a custom input and ask a follow-up in the saved chat.</li></ol>
+<h2>Verification boundaries</h2><p class="small">Live generation needs an authorised Gemini key. The MySQL driver needs a running database and credentials. The supplied build was tested with SQLite and simulated provider responses. Speech-to-draft handling was checked with a simulated recognition result. Hardware microphone capture and voice playback depend on the presentation machine.</p>
+<h2>References</h2><p class="refs"><a href="https://ai.google.dev/api/generate-content">Google Gemini · Content generation</a> · <a href="https://ai.google.dev/api/models">Model discovery</a><br><a href="https://developer.mozilla.org/en-US/docs/Web/API/SpeechRecognition">MDN · Speech recognition</a> · <a href="https://cheatsheetseries.owasp.org/cheatsheets/Password_Storage_Cheat_Sheet.html">OWASP · Password storage</a></p>
+<footer><span>AskAI · Validation and viva demonstration</span><span>4 / 4</span></footer></article>
+</body></html>

@@ -1,0 +1,6 @@
+{
+  "name": "askai-mysql-driver",
+  "private": true,
+  "description": "Optional driver for an AskAI installation using MySQL",
+  "dependencies": { "mysql2": "^3.14.0" }
+}
