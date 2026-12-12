@@ -170,6 +170,7 @@ export function createAssistant(env, transport = fetch) {
         headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
       })
     } catch {
+      if (options.signal?.aborted) fail(504, 'Gemini took too long. Retry or shorten your request.')
       fail(503, 'AskAI could not reach Gemini. Check the server internet connection and try again.')
     }
     if (response.status === 429)
@@ -179,14 +180,14 @@ export function createAssistant(env, transport = fetch) {
       const details = await response.json().catch(() => ({}))
       const reasons = (Array.isArray(details?.error?.details) ? details.error.details : []).map(item => item?.reason)
       if (response.status === 401 || reasons.some(reason => ['API_KEY_INVALID','API_KEY_EXPIRED','API_KEY_NOT_FOUND'].includes(reason)))
-        fail(502, 'Google rejected the saved API key (HTTP ' + response.status + '). Check the key in Google AI Studio and save it again with Connect-Gemini.cmd.')
+        fail(502, 'Google rejected the saved API key (HTTP ' + response.status + '). Check the key in Google AI Studio and update GEMINI_API_KEY on the server.')
       if (response.status === 403)
         fail(502, 'Google denied access (HTTP 403). Check that this key and its project permit the Gemini API and the selected model.')
       if (response.status === 404)
         fail(502, 'Google could not find the configured model (HTTP 404). Set GEMINI_MODEL=auto or select a model available to your project.')
       fail(502, 'Google rejected the request (HTTP 400). Check the model ID and API key in the project configuration.')
     }
-    if (!response.ok) fail(503, 'Gemini is temporarily unavailable. Your draft is ready to retry.')
+    if (!response.ok) fail(503, 'Gemini is temporarily unavailable (HTTP ' + response.status + '). Your draft is ready to retry.')
     return response.json()
   }
   async function discover(signal) {
@@ -210,7 +211,7 @@ export function createAssistant(env, transport = fetch) {
     if (!picked)
       fail(
         502,
-        'Choose a text-generation model in Google AI Studio, set GEMINI_MODEL to its ID in backend/.env and restart AskAI.'
+        'Choose a text-generation model in Google AI Studio, set GEMINI_MODEL to its ID on the server and restart AskAI.'
       )
     chosenModel = picked
     return picked

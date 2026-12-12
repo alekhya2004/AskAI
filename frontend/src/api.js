@@ -10,7 +10,7 @@ export async function api(path, method = 'GET', body, signal) {
     })
   } catch (error) {
     if (error.name === 'AbortError') throw error
-    throw new Error('Cannot reach AskAI. Check that its server window is open, then retry.')
+    throw new Error('Cannot reach AskAI. Check your connection and retry. The server may be waking up.')
   }
   const result = await response.json().catch(() => ({}))
   if (!response.ok)

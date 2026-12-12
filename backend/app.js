@@ -21,7 +21,7 @@ import {
 import { createAssistant } from './assistant.js'
 import { handleTurn, midnightUTC, ownedChat, quotaFor, readChat } from './turns.js'
 
-export function createApp({ db, root, env = process.env, ai, getAssistant }) {
+export function createApp({ db, root, env = process.env, ai, getAssistant, presenterId }) {
   if (!getAssistant) {
     const fixedAssistant = ai || createAssistant(env)
     getAssistant = () => fixedAssistant
@@ -69,7 +69,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant }) {
           [token, Date.now()]
         )
       ))
-    req.account = accountView(row, config)
+    req.account = accountView(presenterId && row?.id !== presenterId ? null : row, config)
     next()
   })
   async function loginSession(sql, req, id) {
@@ -92,13 +92,16 @@ export function createApp({ db, root, env = process.env, ai, getAssistant }) {
     const ai = getAssistant()
     return {
       user: account,
+      ...(presenterId ? { presentation: true } : {}),
       connected: ai.configured,
       mode: ai.configured && account && !account.guest ? 'gemini' : 'demo',
       model: ai.model,
     }
   }
+  api.get('/health', (_req, res) => res.json({ ok: true }))
   api.get('/session', (req, res) => res.json(state(req.account)))
   api.post('/session/guest', throttle(60, 10 * 60_000), async (req, res) => {
+    if (presenterId) fail(403, 'Sign in with the presenter password.')
     if (req.account) return res.json(state(req.account))
     const id = randomUUID(),
       u = { id, name: 'Guest', email: null }
@@ -111,6 +114,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant }) {
   })
   const authRate = throttle(15, 10 * 60_000)
   api.post('/register', authRate, async (req, res) => {
+    if (presenterId) fail(403, 'Registration is closed for this presentation.')
     if (req.account && !req.account.guest) fail(409, 'Sign out before creating another account.')
     const email = emailAddress(req.body.email),
       name = field(req.body.name, 'Name', 80)
@@ -138,12 +142,12 @@ export function createApp({ db, root, env = process.env, ai, getAssistant }) {
     res.status(201).json(state(accountView({ id, name, email }, config)))
   })
   api.post('/login', authRate, async (req, res) => {
-    const email = emailAddress(req.body.email)
-    const user = await db.read((sql) =>
-      sql.one('SELECT id,name,email,password_hash FROM users WHERE email=?', [email])
+    const user = await db.read((sql) => presenterId
+      ? sql.one('SELECT id,name,email,password_hash FROM users WHERE id=?', [presenterId])
+      : sql.one('SELECT id,name,email,password_hash FROM users WHERE email=?', [emailAddress(req.body.email)])
     )
     if (!(await verifyPassword(req.body.password, user?.password_hash)))
-      fail(401, 'Email or password is incorrect.')
+      fail(401, presenterId ? 'Incorrect presenter password.' : 'Email or password is incorrect.')
     setSession(res, await db.write((sql) => loginSession(sql, req, user.id)))
     res.json(state(accountView(user, config)))
   })
@@ -241,7 +245,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant }) {
     )
   })
   api.use((_req, res) => res.status(404).json({ error: 'API route not found.' }))
-  app.use(express.static(join(root, 'dist', 'web'), { index: 'index.html' }))
+  app.use(express.static(join(root, presenterId ? 'live' : 'dist', 'web'), { index: 'index.html' }))
   app.use((_req, res) => res.status(404).type('text').send('Page not found.'))
   app.use((error, _req, res, _next) => {
     if (

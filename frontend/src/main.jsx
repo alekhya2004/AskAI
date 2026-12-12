@@ -33,6 +33,7 @@ import { Auth, FindChats, readDocument, Settings, Summariser, Usage } from './pa
 import { findTool, toolDraft } from '../../shared/tools.js'
 import { ToolForm, ToolsDirectory } from './tools.jsx'
 import './styles.css'
+import { PresenterLogin } from './presenter.jsx'
 
 const starters = [
   {
@@ -74,7 +75,7 @@ function setLast(id, value) {
 }
 async function enter() {
   const session = await api('/session')
-  return session.user ? session : api('/session/guest', 'POST')
+  return session.user || session.presentation ? session : api('/session/guest', 'POST')
 }
 function App() {
   const [session, setSession] = useState(null),
@@ -138,6 +139,7 @@ function App() {
       try {
         const next = await api('/session', 'GET', undefined, controller.signal)
         setSession((current) => {
+          if (current?.presentation && !next.user) return next
           if (!current || current.user?.id !== next.user?.id) return current
           if (
             current.connected === next.connected &&
@@ -309,6 +311,8 @@ function App() {
       setDraft('')
       setPending('')
       setLast(user.id, data.chat.id)
+      if (session.presentation && data.messages.at(-1)?.engine === 'gemini')
+        setSession(current => ({ ...current, answered: true }))
       if (kind === 'summary') setSource(emptySource)
       if (kind === 'tool') setToolDrafts((previous) => {
         const next = { ...previous }
@@ -320,7 +324,10 @@ function App() {
       historyVersion.current++
     } catch (e) {
       setError(e.message)
-      if (e.status === 401) showDialog('login')
+      if (e.status === 401) {
+          if (session.presentation) setSession({ ...session, user: null })
+          else showDialog('login')
+        }
     } finally {
       lock.current = false
       setBusy(false)
@@ -385,7 +392,7 @@ function App() {
     historyVersion.current++
     navVersion.current++
     window.speechSynthesis?.cancel()
-    if (user?.id !== s.user.id) {
+    if (user?.id !== s.user?.id) {
       setItems([])
       setMessages([])
       setChat(null)
@@ -415,6 +422,7 @@ function App() {
       setBusy(false)
     }
   }
+  if (session?.presentation && !user) return <PresenterLogin done={signedIn} />
   if (!user)
     return (
       <main className="boot">
@@ -585,7 +593,8 @@ function App() {
               disabled={busy}
             >
               <i />
-              {session.mode === 'demo' ? 'Local demo' : 'Gemini'}
+              {session.presentation ? (session.answered ? 'Gemini replied' : 'Gemini') :
+                session.mode === 'demo' ? 'Local demo' : 'Gemini'}
               <ChevronDown size={12} />
             </button>
             <button

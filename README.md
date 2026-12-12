@@ -4,6 +4,10 @@
 
 AskAI is a BCA project with eight AI tools for studying, coding and writing. All eight use the same server-side Gemini integration. Each result opens in a saved conversation where you can ask a follow-up.
 
+## Present online with Render
+
+Follow [the live presentation guide](PRESENTATION.md) to deploy the protected presenter workspace. It requires a server-side Gemini key and a separate password. Test a new question before class. Use the local edition below for guest examples and account registration.
+
 ## Start on Windows
 
 1. Extract the entire ZIP into a normal folder. Keep its contents together.

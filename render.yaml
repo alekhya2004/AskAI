@@ -1,0 +1,17 @@
+services:
+  - type: web
+    name: askai-presentation
+    runtime: node
+    plan: free
+    buildCommand: node --check live/server.mjs && test -s live/web/index.html && test -s backend/schema.sql
+    startCommand: node live/server.mjs
+    healthCheckPath: /api/health
+    envVars:
+      - key: NODE_VERSION
+        value: "24.x"
+      - key: GEMINI_MODEL
+        value: auto
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: PRESENTER_PASSWORD
+        sync: false

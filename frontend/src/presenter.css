@@ -1,0 +1,22 @@
+.presenter-page {
+  display: grid;
+  place-items: center;
+  min-height: 100dvh;
+  padding: 24px 16px;
+  background: radial-gradient(ellipse at 25% 5%, var(--tint), transparent 55%), var(--paper);
+}
+.presenter-card {
+  width: min(100%, 440px);
+  padding: clamp(22px, 6vw, 38px);
+  background: var(--card);
+  color: var(--ink);
+  border: 1px solid var(--hair);
+  border-radius: 26px;
+  box-shadow: 0 20px 60px #2220480d;
+}
+.presenter-brand { display: flex; align-items: center; gap: 10px; font-size: 22px; font-weight: 700; letter-spacing: -.04em; }
+.presenter-card h1 { margin: 32px 0 10px; font-size: clamp(25px, 5vw, 31px); letter-spacing: -.05em; line-height: 1.2; }
+.presenter-card p, .presenter-card small { color: var(--muted); font-size: 15px; line-height: 1.55; }
+.presenter-card .form { margin: 26px 0 18px; gap: 18px; }
+.presenter-card .primary { justify-content: center; min-height: 46px; }
+.presenter-card small { display: block; font-size: 12px; }

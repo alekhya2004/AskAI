@@ -320,7 +320,11 @@ export function Settings({ session, initialTab = 'Preferences', authenticate }) 
           <KeyRound size={21} />
           <h2>Gemini connection</h2>
           <p>
-            {session.connected
+            {session.presentation
+              ? (session.answered
+                ? 'Gemini answered a request in this session. Open Usage for token counts.'
+                : 'A server key is configured. Send a new question to verify that Gemini can answer.')
+              : session.connected
               ? session.user.guest
                 ? 'The server has a Gemini key. Sign in to use the tools with your own input.'
                 : 'The server has a Gemini key and will use it for new requests.'
