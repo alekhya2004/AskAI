@@ -14,7 +14,7 @@ export async function presentation(env, transport = fetch) {
   if (env.GEMINI_API_KEY.trim() === password) throw Error('Use a separate PRESENTER_PASSWORD.')
   const ai = createAssistant(env, transport)
   const root = fileURLToPath(new URL('../', import.meta.url))
-  const settings = { ...env, COOKIE_SECURE: 'true', DB_DRIVER: 'sqlite',
+  const settings = { ...env, COOKIE_SECURE: 'true', DB_DRIVER: env.DB_DRIVER==='postgres' ? 'postgres' : 'sqlite',
     SQLITE_PATH: env.SQLITE_PATH || fileURLToPath(new URL('../data/presentation.sqlite', import.meta.url)) }
   const db = await openDatabase(root, settings)
   try {

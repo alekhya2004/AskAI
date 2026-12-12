@@ -58,3 +58,14 @@ CREATE TABLE IF NOT EXISTS usage_logs (
   UNIQUE (user_id, created_at, request_id),
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS study_results (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  activity VARCHAR(12) NOT NULL,
+  topic VARCHAR(100) NOT NULL,
+  score INT NOT NULL,
+  total INT NOT NULL,
+  created_at BIGINT NOT NULL,
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

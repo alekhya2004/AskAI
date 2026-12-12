@@ -29,10 +29,13 @@ import {
 } from 'lucide-react'
 import { api, exportText } from './api.js'
 import { Composer, Dialog, Mark, Thread } from './components.jsx'
-import { Auth, FindChats, readDocument, Settings, Summariser, Usage } from './pages.jsx'
+import { Auth, FindChats, Settings, Summariser, Usage } from './pages.jsx'
 import { findTool, toolDraft } from '../../shared/tools.js'
 import { ToolForm, ToolsDirectory } from './tools.jsx'
 import './styles.css'
+import './studio.css'
+import { Studio, readSource, withSource } from './studio.jsx'
+import { studio } from '../../shared/studio.js'
 import { PresenterLogin } from './presenter.jsx'
 
 const starters = [
@@ -91,6 +94,7 @@ function App() {
     [source, setSource] = useState(emptySource),
     [format, setFormat] = useState('Overview')
   const [toolDrafts, setToolDrafts] = useState({})
+  const [lab, setLab] = useState({})
   const activeTool = findTool(page)
   const activeDraft = activeTool && (toolDrafts[page] || toolDraft(activeTool))
   const [dialog, setDialog] = useState(''),
@@ -144,10 +148,11 @@ function App() {
           if (
             current.connected === next.connected &&
             current.mode === next.mode &&
+            current.images === next.images &&
             current.model === next.model
           )
             return current
-          return { ...current, connected: next.connected, mode: next.mode, model: next.model }
+          return { ...current, connected: next.connected, mode: next.mode, model: next.model, images: next.images }
         })
       } catch {
         // A temporarily stopped server leaves the current conversation intact.
@@ -334,6 +339,30 @@ function App() {
       setPending('')
     }
   }
+  async function runStudio(payload) {
+    if (lock.current) throw Error('Wait for the current request to finish.')
+    lock.current = true
+    navVersion.current++
+    setBusy(true)
+    setError('')
+    try {
+      const data = await api('/studio', 'POST', {...payload,requestId:crypto.randomUUID()})
+      historyVersion.current++
+      setItems(old=>[data.chat,...old.filter(c=>c.id!==data.chat.id)])
+      setSession(current=>({...current,answered:true}))
+      return data
+    } catch(e) {
+      if(e.status===401){
+        setLab({})
+        if(session.presentation)setSession({...session,user:null})
+        else showDialog('login')
+      }
+      throw e
+    } finally {
+      lock.current=false
+      setBusy(false)
+    }
+  }
   async function changeConversation(e) {
     e.preventDefault()
     if (lock.current || !actionChat) return
@@ -351,6 +380,7 @@ function App() {
         }
         historyVersion.current++
         setItems((old) => old.filter((c) => c.id !== id))
+        setLab(old=>Object.fromEntries(Object.entries(old).filter(([,v])=>v?.result?.chat.id!==id)))
         if (chat?.id === id || getLast(user.id) === id) {
           navVersion.current++
           setChat(null)
@@ -382,7 +412,12 @@ function App() {
     if (!selected) return
     navigate('summary')
     try {
-      setSource(await readDocument(selected))
+      const material=await readSource(selected)
+      if(material.attachment){
+        const target=page!=='summary'&&selected.type.startsWith('image/')?'analyze':'condense'
+        setLab(old=>withSource(old,target==='analyze'?'analyze':'study',material))
+        navigate(target)
+      }else setSource(material)
       setError('')
     } catch (err) {
       setError(err.message)
@@ -399,12 +434,13 @@ function App() {
       setDraft('')
       setSource(emptySource)
       setToolDrafts({})
+      setLab({})
     }
     setPending('')
     requestCache.current = null
     setError('')
     setDialog('')
-    setPage((current) => findTool(current) ? current : 'chat')
+    setPage((current) => findTool(current) || studio[current] ? current : 'chat')
     setSession(s)
   }
   async function logout() {
@@ -486,12 +522,15 @@ function App() {
             Search chats<kbd>Ctrl K</kbd>
           </button>
           <button
-            className={page === 'tools' || activeTool ? 'active' : ''}
+            className={page === 'tools' || activeTool || (studio[page] && studio[page][2]!=='Study') ? 'active' : ''}
             disabled={busy}
             onClick={() => navigate('tools')}
           >
             <LayoutGrid size={17} />
             AI tools
+          </button>
+          <button className={studio[page]?.[2]==='Study'?'active':''} disabled={busy} onClick={()=>navigate('ask')}>
+            <BookOpen size={17}/> Study studio
           </button>
           <button
             className={page === 'summary' ? 'active' : ''}
@@ -584,7 +623,7 @@ function App() {
           <div className="crumb">
             <span>Workspace</span>
             <ChevronRight size={13} />
-            <b>{activeTool?.name || names[page]}</b>
+            <b>{activeTool?.name || studio[page]?.[0] || names[page]}</b>
           </div>
           <div className="top-controls">
             <button
@@ -703,6 +742,9 @@ function App() {
           <div className="tool-scroll" key={page}>
             {page === 'tools' ? (
               <ToolsDirectory open={(id) => id === 'chat' ? newChat() : navigate(id)} />
+            ) : studio[page] ? (
+              <Studio id={page} lab={lab} setLab={setLab} open={navigate} run={runStudio}
+                session={session} busy={busy} signIn={()=>showDialog('login')}/>
             ) : activeTool ? (
               <ToolForm tool={activeTool} draft={activeDraft} busy={busy} error={error} session={session}
                 change={(next) => {
@@ -716,6 +758,7 @@ function App() {
               />
             ) : page === 'summary' ? (
               <Summariser
+                study={()=>{setLab(old=>withSource(old,'study',source));navigate('condense')}}
                 source={source}
                 setSource={setSource}
                 format={format}
@@ -749,7 +792,7 @@ function App() {
         className="hidden"
         ref={fileInput}
         type="file"
-        accept=".txt,.md,.markdown,text/plain,text/markdown"
+        accept=".txt,.md,.markdown,.pdf,image/jpeg,image/png,image/webp"
         onChange={receivedFile}
         aria-label="Choose a text file"
       />

@@ -170,6 +170,7 @@ export async function readDocument(file) {
   return { text: content.trim(), name: file.name.slice(0, 160) }
 }
 export function Summariser({
+  study,
   source,
   setSource,
   format,
@@ -190,6 +191,7 @@ export function Summariser({
         Text <em>summariser</em>
       </h1>
       <p className="page-lead">Turn a passage or document into a summary you can revisit in your chats.</p>
+      {source.text.trim()&&<button type="button" className="soft-button" disabled={busy} onClick={study}>Use in study studio</button>}
       <form
         className="panel form"
         onSubmit={(e) => {
@@ -201,7 +203,7 @@ export function Summariser({
           <label htmlFor="source">Source text</label>
           <button type="button" className="soft-button" disabled={busy} onClick={onPick}>
             <Upload size={15} />
-            Upload .txt or .md
+            Upload text, PDF or image
           </button>
         </div>
         {source.name && (
@@ -481,9 +483,9 @@ export function Usage({ user }) {
           </div>
           <div className="metric-grid">
             {[
-              ['Chat replies', count('chat')],
-              ['Summaries', count('summary')],
-              ['Tool runs', count('tool')],
+              ['Chat replies', count('chat')+count('ask')],
+              ['Summaries', count('summary')+count('condense')],
+              ['Tool runs', count()-count('chat')-count('ask')-count('summary')-count('condense')],
               ['Gemini tokens', data.rows.reduce((n, x) => n + Number(x.tokens), 0)],
             ].map(([k, v]) => (
               <div className="panel metric" key={k}>

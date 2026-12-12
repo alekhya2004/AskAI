@@ -1,48 +1,56 @@
-# AskAI live presentation
+# AskAI 2 | Presenting from another computer
 
-Use this update with [alekhya2004/AskAI](https://github.com/alekhya2004/AskAI) at revision 172195f. It adds a separate, password-protected version for a classroom presentation. The original Windows launchers and npm start still run the local edition.
+## Update the existing Singapore service
 
-## Upload once
+1. Extract AskAI-2-Update.zip. It contains the changes for alekhya2004/AskAI from revision a76177a. If your copy has newer edits, compare them before merging. Keep a copy of anything you need from the current workspace since redeployment can reset the default SQLite database.
+2. Open [Upload files](https://github.com/alekhya2004/AskAI/upload/main) while signed in to the correct account. Drag the extracted contents together into the repository root. Include the folders with their inner structure intact. Do not upload the ZIP itself, an enclosing folder, passwords, API keys, databases or node_modules.
+3. Confirm the paths include live/server.mjs, live/web/index.html, live/web/assets and backend/schema.sql. Commit to main. The update includes prebuilt files for Render and the local launcher. Old files with different hashes can be left alone because each index references its new assets.
+4. In [Render](https://dashboard.render.com/) open your existing Singapore Web Service. Keep the repository root, Node 24, main branch and the same private GEMINI_API_KEY and PRESENTER_PASSWORD. Leave those values in Environment. Do not post them to GitHub. You do not need a new Blueprint.
+5. If necessary, use the following commands in Settings.
 
-1. Extract AskAI-Live-Update.zip into a new folder. Open it until render.yaml and the live folder are visible together.
-2. Open https://github.com/alekhya2004/AskAI/upload/main while signed into GitHub. Drag the files and folders inside the extracted folder into the uploader. Keep the folder structure. Don't upload the ZIP, its outer folder, a real .env, a database or node_modules.
-3. Check the changed paths, then commit the update to main. On the repository home page, confirm that render.yaml sits beside package.json. Check that live/server.mjs and live/web/index.html are present.
-4. If you have modified the same files since 172195f, review those differences before merging.
+**Build Command**
 
-## Deploy on Render
+    node --check live/server.mjs && test -s live/web/index.html && test -s backend/schema.sql
 
-1. Open https://dashboard.render.com/ and choose New → Blueprint. Connect the GitHub repository alekhya2004/AskAI. Grant access only to this repository if asked.
-2. Name the Blueprint AskAI, select main and leave the Blueprint path as render.yaml. The Blueprint defines one free Node web service using the prebuilt live folder.
-3. Provide GEMINI_API_KEY from https://aistudio.google.com/apikey and a different, unique PRESENTER_PASSWORD of 12 to 128 characters. Do this privately in Render. Never add either value to GitHub, a public screenshot, the browser's frontend code or a chat. Use the value only, without quotes or a variable name.
-4. Check the plan, select Deploy Blueprint and wait for Live. Open the web service's HTTPS link. Bookmark that link. The service logs only confirm startup. They do not verify Gemini.
-5. Sign in with your presenter password. There's no registration for this version. The workspace belongs to one presenter and anyone who knows this password can see its chats and consume your API quota.
-6. If you already created a Render Web Service for this project, you can reuse it instead of deploying a second service. Keep the repository root as the working directory, use Node version 24.x, set the two secrets above, set the build command to node --check live/server.mjs and the start command to node live/server.mjs. Save and redeploy. Do not leave a duplicate service running with your key.
+**Start Command**
 
-## Rehearse on another device
+    node live/server.mjs
 
-Open the HTTPS site from a phone using mobile data. Your own laptop can be off. Test again 5–10 minutes before presenting. On a borrowed computer, use a private window, decline password saving, sign out and close the window after the session.
+6. Check Events for the new commit. If it did not start automatically, use Manual Deploy and Deploy latest commit. When the status reads Live, open [AskAI](https://askai-presentation-sg.onrender.com/) in a private browser window. Sign in with your presenter password. Check for Study studio in the sidebar. A green service status confirms startup only. Send a new question and check for a real answer.
+7. If deployment fails, check the first error under Logs. Missing files usually mean the contents were nested inside another folder. Use a previous successful deployment to roll back if needed. Never include credentials in shared screenshots.
 
-1. Ask a fresh question such as "Explain a database transaction using a college library example." Then ask "What could go wrong if two people borrow the last copy at once?"
-2. Go to AI tools → Quiz Generator. Enter a topic supplied by the teacher and choose five intermediate questions. Check the answer key.
-3. Open Summariser. Paste a new, non-sensitive paragraph. Select Plain language. Text and Markdown files are supported up to 24,000 characters and 100 KiB.
-4. Try Code Generator with Java and a new task. Review the output before treating it as correct. This tool generates code and does not run it.
-5. A fresh successful response shows "Gemini replied" in the header. Check Usage for provider token counts. Refreshing clears the in-page reply indicator. A Gemini label alone means a key is configured.
-6. Never use confidential documents. The server sends prompts, relevant history and preferences to Gemini. The app stores messages and responses in its own database.
+## Five-minute demo
 
-## If something goes wrong
+1. On your friend's computer, use the HTTPS link in a private window. No Node installation or API key entry is needed. Wake the site and test it before class.
+2. Open Study studio. Upload a sample PDF or paste the following material.
 
-- Local demo or a guest workspace means you opened the original edition. Check the deployed URL and the Render start command. The presentation uses node live/server.mjs.
-- A missing setting in Render logs means you need to open Environment, correct the named variable and redeploy. The presentation requires both secrets.
-- HTTP 400, 401 or 403 from Google means you should check the key, project and model access in AI Studio. For a missing or unsuitable model, set GEMINI_MODEL to a text model ID available to the project. The default auto setting discovers a Flash-Lite or Flash model.
-- A Google 429 means that Google is limiting requests. Check the project quota and try later. The app's separate allowance is 25 successful requests per UTC day by default. FREE_DAILY_LIMIT changes the app allowance only.
-- For HTTP 503 or a timeout, retry once after a short pause. An unavailable Gemini service cannot produce a live answer. The app keeps failed drafts while the page stays open.
-- If the service sleeps, reopen the link and allow time for startup. Free Render instances sleep after 15 minutes idle and lose SQLite changes on sleep, restart or redeploy. A fresh instance recreates the presenter login from the Render password. Old chats can disappear. Export important work before leaving.
-- For durable SQLite storage, use a service plan with a persistent disk and set SQLITE_PATH to a file on that mounted disk. Suspend the service after your presentation if you no longer need it.
+> A queue removes the oldest waiting item first. A stack removes the most recently added item first. Breadth-first search uses a queue to visit one level at a time. Depth-first search explores a path before backtracking, using a stack or recursion. In an unweighted graph, breadth-first search finds a shortest path in number of edges. A visited set helps avoid repeated work on cyclic graphs.
 
-## Developer notes
+3. Ask "Why does breadth-first search find a shortest path here?" Follow up with "What changes if some edges are more expensive?" Show the answer, then use Summarize and choose Five key points.
+4. Switch to Quiz. Choose three questions, start the timer, answer and review explanations. Open Dashboard. Try Cards, Map and Viva using the same material. Speech requires browser support and permission. Typing works without a microphone.
+5. Open AI tools. Try Image analyzer with a diagram, Code converter with a Python function, or SQL generator with a sample table. Choose Save PDF where available and select Save as PDF in your print dialog.
+6. Sign out, close the private window and remove any downloaded files from the borrowed computer.
 
-The backend entry is backend/live.js. It reads only server environment settings, serves live/web and uses a separate SQLite database. The health endpoint /api/health only checks server readiness. No test or health check in the supplied package uses your real key. The frontend and server are prebuilt with Node 24. After source edits, run node scripts/build-live.mjs with dependencies installed, then commit the refreshed live folder. Run node --test tests/*.test.js to test the source. Test responses use a simulated Google connection.
+## Usage and privacy
 
-- https://render.com/docs/infrastructure-as-code
-- https://render.com/docs/free
-- https://ai.google.dev/gemini-api/docs/api-key
+- Use sample material. Gemini receives submitted text and attachments. PDF and image files up to 6 MB are sent again for each related request. TXT and MD files are limited to 100 KB and 24,000 characters.
+- Chat history includes submitted text, filenames and generated text. The server does not save uploaded binary files or generated image bytes in the chat database. Download images immediately. Use Document chat in the same tab for file follow-ups. Refreshing clears active files and interactive states. Saved chats retain text versions.
+- The presenter account is shared by anyone with its password. Scores are practice records, including self-rated flashcards, and are stored separately from chats. The dashboard uses the latest 100 sessions. Deleting a chat does not remove a score. Free Render instances use temporary local storage. Export important results before restarting or redeploying.
+- The default application limit is 25 successful or pending requests per day for a free account unless overridden by FREE_DAILY_LIMIT. Each viva answer uses a request. Google has separate model and project limits and may charge for requests. Check the [pricing page](https://ai.google.dev/gemini-api/docs/pricing) and your quota before presenting. A provider failure is shown as an error. There is no silent switch to sample answers.
+- A 429 error indicates a quota or rate limit. For a model error check model availability, file compatibility and billing. GEMINI_MODEL defaults to auto. An explicit supported model ID can be supplied in Render. Web search needs a model with Google Search support. The app requests confirmation each time and reports when Google supplies no usable source links. Check links and AI answers before relying on them.
+
+## Optional image generation and editing
+
+Image analysis uses your multimodal text model. Image generation and editing use a separate paid model with the same server-side key. The default model is gemini-nano-banana-2.1. Leave generation off to avoid image generation costs.
+
+1. Confirm you want paid usage and your Google project has billing and access to the image model. Check [image documentation](https://ai.google.dev/gemini-api/docs/image-generation).
+2. In Render open the existing service, select Environment, then add ENABLE_IMAGE_GENERATION with value true. Optionally set IMAGE_DAILY_LIMIT to 1 for a single demonstration. The default is 3 per account per UTC day. This app limit is not a provider spending cap. GEMINI_IMAGE_MODEL can override the default with a compatible Interactions image model.
+3. Save and redeploy. Open AI tools, then Image generator. Enter your description, optionally attach a reference image, choose a style and ratio and accept the charge notice. Download the output. Regenerating makes another request. Set ENABLE_IMAGE_GENERATION to false and redeploy to disable this tool again.
+
+## Optional persistent PostgreSQL storage
+
+SQLite works without extra installation. For permanent storage, provision a PostgreSQL database you control and review any costs. Use a new empty database and keep its URL private. In Render set DB_DRIVER to postgres and DATABASE_URL to the connection string provided by your database host. Configure TLS as required by the host. Prepend the driver installation to the build command.
+
+    npm install --prefix backend/postgres && node --check live/server.mjs && test -s live/web/index.html && test -s backend/schema.sql
+
+Keep the same start command. The app creates tables at startup. Switching databases does not copy previous records. This optional path needs a real database test before use. Sign in, generate a result, restart and check it persists. For the normal presentation leave DB_DRIVER unset.

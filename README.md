@@ -2,7 +2,14 @@
 
 **One AI. Endless Possibilities.**
 
-AskAI is a BCA project with eight AI tools for studying, coding and writing. All eight use the same server-side Gemini integration. Each result opens in a saved conversation where you can ask a follow-up.
+AskAI is a BCA project with 23 entries in a searchable tool directory. The React frontend calls a Node.js server that manages authentication, history, usage and Gemini requests. The presenter edition serves the frontend and API from one address.
+
+## New in AskAI 2
+
+- Open **Study studio** to chat with a document, summarize it, generate timed quizzes and flashcards, practice viva answers with a microphone or keyboard, explore a mind map or outline an assignment. The tabs reuse the same source. The dashboard shows your latest results. Use Save PDF and choose the browser's PDF printer.
+- Open **AI tools** for image analysis, optional image generation and editing, Google Search with source links, SQL generation, code conversion, resume feedback and translation.
+- These features use live Gemini except for the dashboard, scoring controls and exports. The original local examples are still available. See [deployment and presentation instructions](PRESENTATION.md) for privacy, pricing controls and optional PostgreSQL storage.
+- Run `npm ci` and `npm run build` for the local version after editing source. Run `node scripts/build-live.mjs` to rebuild the Render edition and `npm test` to run the automated suite.
 
 ## Present online with Render
 
@@ -23,7 +30,7 @@ The compiled frontend, backend and fonts are included. The local demo starts wit
 3. Return to the AskAI tab. If you are a guest, choose **Sign in** or **Create an account**. Registering from a guest workspace keeps those chats. The server reads key changes from this project's configuration on the next request. Returning to the tab or refreshing it updates the status to **Gemini** for a signed-in user.
 4. Ask **“Explain how React props work using a shopping cart example.”** Follow up with **“Now give me a code example.”** Open **Usage** to see the request and the token count reported by Gemini.
 
-For manual setup, copy `backend/.env.example` to `backend/.env` and set `GEMINI_API_KEY`. With `GEMINI_MODEL=auto`, the backend lists available models and prefers a stable Flash-Lite text model. Set an explicit model ID from your AI Studio account to override this choice. Existing process environment variables take precedence over the file. The interface, exported chats and logs do not contain the configured API key.
+For manual setup, create `backend/.env` locally and set `GEMINI_API_KEY`. With `GEMINI_MODEL=auto`, the backend lists available models and prefers a stable Flash-Lite text model. Set an explicit model ID from your AI Studio account to override this choice. Existing process environment variables take precedence over the file. The interface, exported chats and logs do not contain the configured API key.
 
 | Activity | Local demo | Signed in with Gemini configured |
 | --- | --- | --- |
@@ -34,7 +41,7 @@ For manual setup, copy `backend/.env.example` to `backend/.env` and set `GEMINI_
 | Preferences | Brief length affects example replies | Personality, length, occupation and interests guide the model |
 | Usage | Local requests count against the app's daily limit and use zero model tokens | The dashboard records the count returned by the provider |
 
-## Available tools
+## Original tools
 
 Choose **AI tools** in the sidebar or **Explore AI tools** on the welcome screen.
 

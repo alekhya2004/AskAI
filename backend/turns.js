@@ -1,3 +1,4 @@
+import { parseStudio } from './studio.js'
 import { randomUUID } from 'node:crypto'
 import { fail, field, choice, formats, defaults, digest, day, uuidPattern } from './common.js'
 import { parseToolTask } from './tool-tasks.js'
@@ -23,9 +24,10 @@ const lease = 100_000
 export const midnightUTC = (now) => Math.floor(now / day) * day
 export const quotaFor = (user, conf) => (user.plan === 'Pro' ? conf.proLimit : conf.freeLimit)
 
-export async function handleTurn({ db, user, config, ai, body }) {
-  const kind = choice(body.kind, ['chat', 'summary', 'tool'], 'task')
-  const task = kind === 'tool' ? parseToolTask(body) : null
+export async function handleTurn({ db, user, config, ai, body, studio = false }) {
+  if(studio && (!ai.configured || user.guest)) fail(403,'Sign in to a Gemini-enabled workspace for this tool.')
+  const kind = studio ? 'studio' : choice(body.kind, ['chat', 'summary', 'tool'], 'task')
+  const task = studio ? parseStudio(body,config) : kind === 'tool' ? parseToolTask(body) : null
   const message = task ? task.message : field(
     body.message,
     kind === 'summary' ? 'Source text' : 'Message',
@@ -39,6 +41,11 @@ export async function handleTurn({ db, user, config, ai, body }) {
   if (typeof requestId !== 'string' || !uuidPattern.test(requestId)) fail(400, 'Invalid request ID.')
   const parts = [kind, message, format, filename, existingId]
   if (task) parts.push(task.tool.id, task.options)
+  if (studio) {
+    if(existingId && task.tool.id!=='ask')fail(400,'Use document chat for follow-ups.')
+    parts.push(task.hash)
+  }
+  const requestType=studio ? task.tool.id : kind
   const fingerprint = digest(JSON.stringify(parts))
   const engine = ai.configured && !user.guest ? 'gemini' : 'demo'
   const attempt = randomUUID()
@@ -56,6 +63,7 @@ export async function handleTurn({ db, user, config, ai, body }) {
     if (prior) {
       if (prior.fingerprint !== fingerprint) fail(409, 'That request ID belongs to a different draft.')
       if (prior.state !== 'done') fail(409, 'This answer is still being prepared. Try again shortly.')
+      if(studio) fail(409,'Already completed. Open Recent chats for the saved text.')
       return { completed: await readChat(sql, prior.conversation_id, user.id) }
     }
     if (existingId) await ownedChat(sql, existingId, user.id)
@@ -69,10 +77,14 @@ export async function handleTurn({ db, user, config, ai, body }) {
     ])
     if (Number(n) >= quotaFor(user, config))
       fail(429, 'Daily request limit reached. Your allowance resets at midnight UTC.')
+    if(requestType==='draw'){
+      const row=await sql.one("SELECT COUNT(*) AS n FROM usage_logs WHERE user_id=? AND request_type='draw' AND created_at>=?",[user.id,midnightUTC(now)])
+      if(Number(row.n)>=config.imageLimit)fail(429,'Daily image allowance reached.')
+    }
     const id = existingId || randomUUID()
     await sql.run(
       'INSERT INTO usage_logs(user_id,request_id,attempt_id,fingerprint,conversation_id,request_type,engine,state,created_at) VALUES(?,?,?,?,?,?,?,?,?)',
-      [user.id, requestId, attempt, fingerprint, id, kind, engine, 'pending', now]
+      [user.id, requestId, attempt, fingerprint, id, requestType, engine, 'pending', now]
     )
     const prefs =
       (await sql.one(
@@ -97,6 +109,7 @@ export async function handleTurn({ db, user, config, ai, body }) {
       format,
       message,
       engine,
+      imageModel: config.imageModel,
       prefs: reserved.prefs,
       history: reserved.history,
     })
@@ -142,7 +155,11 @@ export async function handleTurn({ db, user, config, ai, body }) {
         "UPDATE usage_logs SET state='done',tokens_used=? WHERE user_id=? AND request_id=? AND attempt_id=?",
         [answer.tokens, user.id, requestId, attempt]
       )
-      return readChat(sql, id, user.id)
+      const result=await readChat(sql, id, user.id)
+      if(studio) {
+        result.studio={text:answer.text,activity:answer.activity,links:answer.links,suggestions:answer.suggestions,image:answer.image}
+      }
+      return result
     })
   } catch (error) {
     await db.write((sql) =>

@@ -1,22 +1,28 @@
+import { studio } from '../../shared/studio.js'
 import React from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BookOpenCheck, Braces, Bug, FileText,
-  Mail, MessageSquare, PencilLine, CodeXml,
+  FileQuestion,Layers,Mic,Network,GraduationCap,ChartColumn,Image,Palette,Languages,Database,Globe,ScanText,Mail, MessageSquare, PencilLine, CodeXml,
 } from 'lucide-react'
 import { tools, toolDraft } from '../../shared/tools.js'
 
 const icons = {
+  ask:FileQuestion,condense:FileText,practice:BookOpenCheck,flash:Layers,viva:Mic,mind:Network,assignment:GraduationCap,
+  progress:ChartColumn,analyze:Image,draw:Palette,convert:CodeXml,sql:Database,resume:ScanText,translate:Languages,web:Globe,
   summary: FileText, chat: MessageSquare, 'quiz-generator': BookOpenCheck, 'code-generator': Braces,
   'code-explainer': CodeXml, 'bug-fixer': Bug, 'email-generator': Mail, 'text-rewriter': PencilLine,
 }
-const categories = { Student: 'lavender', Developer: 'mint', Professional: 'peach', General: 'lavender' }
+const categories = { Study:'lavender',Visual:'peach',Student: 'lavender', Developer: 'mint', Professional: 'peach', General: 'lavender' }
 const directory = [
   { id: 'summary', name: 'Notes Summarizer', category: 'Student', description: 'Condense lecture notes into an overview, key points or study notes.' },
   ...tools,
+  ...Object.entries(studio).map(([id,[name,description,category]])=>({id,name,description,category})),
   { id: 'chat', name: 'AI Chat', category: 'General', description: 'Ask a question and work through the answer in a conversation.' },
 ]
 
 export function ToolsDirectory({ open }) {
+  const [search,setSearch]=React.useState('')
+  const visible=directory.filter(t=>[t.name,t.category,t.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   return (
     <section className="page-width tool-page directory-page">
       <header className="directory-heading">
@@ -26,11 +32,13 @@ export function ToolsDirectory({ open }) {
         </div>
         <img src="/aster.png" alt="" width="80" height="80" />
       </header>
-      {Object.entries(categories).map(([category, tone]) => (
+      <div className="form"><input type="search" aria-label="Search tools" placeholder={'Search '+directory.length+' tools by name or task'} value={search} onChange={e=>setSearch(e.target.value)}/></div>
+      {!visible.length&&<p className="page-lead">No matching tools. Try a shorter search.</p>}
+      {Object.entries(categories).filter(([category])=>visible.some(t=>t.category===category)).map(([category, tone]) => (
         <section key={category} className="tool-group" aria-label={category + ' tools'}>
           <h2>{category} tools</h2>
           <div className="directory-grid">
-            {directory.filter((entry) => entry.category === category).map((entry) => {
+            {visible.filter((entry) => entry.category === category).map((entry) => {
               const Icon = icons[entry.id]
               return (
                 <button key={entry.id} className="directory-card" onClick={() => open(entry.id)}

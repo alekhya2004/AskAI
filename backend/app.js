@@ -27,7 +27,9 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
     getAssistant = () => fixedAssistant
   }
   const app = express(),
-    config = limitConfig(env)
+    config = { ...limitConfig(env), images: env.ENABLE_IMAGE_GENERATION==='true',
+      imageModel: env.GEMINI_IMAGE_MODEL?.trim()||'gemini-nano-banana-2.1',
+      imageLimit:/^[1-9]\d{0,2}$/.test(env.IMAGE_DAILY_LIMIT)?Number(env.IMAGE_DAILY_LIMIT):3 }
   app.disable('x-powered-by')
   app.use((req, res, next) => {
     res.set({
@@ -58,7 +60,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
     }
     next()
   })
-  api.use(express.json({ limit: '160kb' }))
+
   api.use(async (req, _res, next) => {
     const token = getToken(req)
     const row =
@@ -72,6 +74,8 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
     req.account = accountView(presenterId && row?.id !== presenterId ? null : row, config)
     next()
   })
+  const small = express.json({limit:'160kb'})
+  api.use((req,res,next)=>req.path==='/studio' ? next() : small(req,res,next))
   async function loginSession(sql, req, id) {
     const token = randomBytes(32).toString('hex')
     const old = getToken(req)
@@ -94,6 +98,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
       user: account,
       ...(presenterId ? { presentation: true } : {}),
       connected: ai.configured,
+      images: config.images,
       mode: ai.configured && account && !account.guest ? 'gemini' : 'demo',
       model: ai.model,
     }
@@ -219,6 +224,27 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
     })
     res.json({ ok: true })
   })
+  api.post('/studio', throttle(30,60_000), (req,res,next)=>{
+    if(req.account.guest || !getAssistant().configured) fail(403,'Sign in and connect Gemini to use these tools.')
+    next()
+  }, express.json({limit:'9mb'}), async (req,res)=>{
+    if(!req.body || typeof req.body!=='object')fail(400,'Missing studio request.')
+    res.json(await handleTurn({db,config,ai:getAssistant(),user:req.account,body:req.body,studio:true}))
+  })
+  api.get('/study', async (req,res)=>{
+    const rows=await db.read(sql=>sql.rows('SELECT id,activity,topic,score,total,created_at FROM study_results WHERE user_id=? ORDER BY created_at DESC LIMIT 100',[req.account.id]))
+    res.json(rows)
+  })
+  api.post('/study',throttle(60,60_000),async(req,res)=>{
+    const {score,total,activity,topic}=req.body||{}
+    choice(activity,['practice','flash','viva'],'activity')
+    if(!Number.isInteger(total)||total<1||total>100||!Number.isInteger(score)||score<0||score>total)
+      fail(400,'Invalid study score.')
+    const name=field(topic,'Activity title',100)
+    await db.write(sql=>sql.run('INSERT INTO study_results(id,user_id,activity,topic,score,total,created_at) VALUES(?,?,?,?,?,?,?)',
+      [randomUUID(),req.account.id,activity,name,score,total,Date.now()]))
+    res.status(201).json({ok:true})
+  })
   api.post('/turns', throttle(90, 60_000), async (req, res) =>
     res.json(await handleTurn({ db, config, ai: getAssistant(), user: req.account, body: req.body }))
   )
@@ -249,7 +275,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
   app.use((_req, res) => res.status(404).type('text').send('Page not found.'))
   app.use((error, _req, res, _next) => {
     if (
-      error.code === 'ER_DUP_ENTRY' ||
+      error.code === '23505' || error.code === 'ER_DUP_ENTRY' ||
       (error.code === 'ERR_SQLITE_ERROR' && error.message.includes('UNIQUE constraint'))
     ) {
       return res.status(409).json({ error: 'This item already exists. Refresh and try again.' })

@@ -1,3 +1,4 @@
+import { postgresStore } from './postgres.js'
 import { DatabaseSync } from 'node:sqlite'
 import { readFileSync, mkdirSync } from 'node:fs'
 import { join, dirname } from 'node:path'
@@ -94,9 +95,9 @@ async function mysqlStore(root, env) {
 
 export async function openDatabase(root, env = process.env) {
   const driver = env.DB_DRIVER || 'sqlite'
-  if (!['sqlite', 'mysql'].includes(driver)) throw new Error('DB_DRIVER must be sqlite or mysql.')
+  if (!['sqlite', 'mysql', 'postgres'].includes(driver)) throw new Error('DB_DRIVER must be sqlite, postgres or mysql.')
   const db =
-    driver === 'mysql'
+    driver === 'postgres' ? postgresStore(root,env) : driver === 'mysql'
       ? await mysqlStore(root, env)
       : sqliteStore(env.SQLITE_PATH || join(root, 'data', 'askai.sqlite'))
   await db.init(readFileSync(join(root, 'backend', 'schema.sql'), 'utf8'))

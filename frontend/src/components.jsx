@@ -54,7 +54,7 @@ export function Dialog({ title, close, children, icon: Icon, destructive = false
     </dialog>
   )
 }
-function VoiceButton({ onText, disabled, onError }) {
+export function VoiceButton({ onText, disabled, onError }) {
   const recognition = useRef(null),
     deliver = useRef(onText)
   deliver.current = onText
@@ -162,8 +162,8 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
               type="button"
               className="icon-button"
               disabled={busy}
-              title="Attach a text document"
-              aria-label="Attach a text document"
+              title="Attach a PDF, image or text document"
+              aria-label="Attach a PDF, image or text document"
               onClick={onAttach}
             >
               <Paperclip size={18} />
