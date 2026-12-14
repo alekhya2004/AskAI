@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {randomUUID} from 'node:crypto'
 import {presentation} from '../backend/presentation.js'
-import {parseStudio,decodeActivity} from '../backend/studio.js'
+import {parseStudio,decodeActivity,searchInfo} from '../backend/studio.js'
 import {pgQuery} from '../backend/postgres.js'
 import {httpClient} from './http-client.js'
 const pdf={name:'study.pdf',mimeType:'application/pdf',data:Buffer.from('%PDF-1.7 sample').toString('base64')}
@@ -15,6 +15,7 @@ test('Validate sources, generation options and opt-ins before invoking Gemini',(
     {action:'practice',text:'x',options:{count:'0'}},{action:'draw',prompt:'test',confirm:true},
     {action:'translate',text:'test'},{action:'web',prompt:'x'}, {action:'web',prompt:'x',confirm:true,attachment:pdf},
   ])assert.throws(()=>parseStudio(body,{}))
+  assert.throws(()=>searchInfo({groundingMetadata:{groundingChunks:[{web:{uri:'javascript:bad'}}]}}))
   assert.equal(pgQuery('SELECT INSTR(title,?) FROM conversations WHERE id=?'),'SELECT STRPOS(title,$1) FROM conversations WHERE id=$2')
 })
 test('Structured activities fail safely on incomplete responses',()=>{
@@ -24,12 +25,12 @@ test('Structured activities fail safely on incomplete responses',()=>{
     feedback:{score:8,feedback:'Good',example:'Example'},
     mind:{topic:'Rain',branches:[{title:'Clouds',ideas:['ice']},{title:'Water',ideas:['drops']}]}
   })){
-    const task=parseStudio({action:id,text:'Study',prompt:'Rain'}, {})
+    const task=parseStudio({action:id,prompt:'Rain'}, {})
     assert.deepEqual(decodeActivity(task,JSON.stringify(sample)).activity,sample)
     for(const bad of ['{}','{"score":13}','not JSON'])assert.throws(()=>decodeActivity(task,bad))
   }
 })
-test('Private Render workspace, uploads, document context, removed actions and image limits',async t=>{
+test('Private Render workspace, uploads, document context, grounded search and image limits',async t=>{
   const posts=[]
   const {app,db}=await presentation({...opts,ENABLE_IMAGE_GENERATION:'true',IMAGE_DAILY_LIMIT:'1'},async(url,options)=>{
     assert.equal(options.headers['x-goog-api-key'],opts.GEMINI_API_KEY)
@@ -37,7 +38,7 @@ test('Private Render workspace, uploads, document context, removed actions and i
     posts.push(body)
     if(url.endsWith('/interactions'))return Response.json({steps:[{type:'model_output',content:[{type:'image',mime_type:'image/png',data:png.data}]}]})
     const text=body.generationConfig.responseSchema?JSON.stringify({questions:['a','b','c']}):'Sample'
-    return Response.json({candidates:[{content:{parts:[{text}]}}]})
+    return Response.json({candidates:[{content:{parts:[{text}]},groundingMetadata:{groundingChunks:[{web:{uri:'https://example.com',title:'Example'}}]}}]})
   })
   t.after(()=>db.close())
   const call=httpClient(app)
@@ -63,14 +64,9 @@ test('Private Render workspace, uploads, document context, removed actions and i
   const analyze=await send('analyze',{attachment:png})
   assert.equal(analyze.status,200)
   assert.equal(posts.at(-1).contents[0].parts[0].inlineData.mimeType,'image/png')
-  const requestsBefore=posts.length
-  assert.equal((await send('web',{prompt:'Recent events',confirm:true})).status,400)
-  for(const body of [{kind:'summary',format:'Overview'}, {kind:'tool',toolId:'quiz-generator'}]){
-    const res=await call('POST','/api/turns',{cookie,body:{...body,message:'Trees',requestId:randomUUID()}})
-    assert.equal(res.status,400)
-  }
-  assert.equal(posts.length,requestsBefore)
-  assert.ok(posts.every(body=>!body.tools))
+  const search=await send('web',{prompt:'Recent events',confirm:true})
+  assert.equal(search.json.studio.links[0].title,'Example')
+  assert.deepEqual(posts.at(-1).tools,[{google_search:{}}])
   const draw={prompt:'A forest',confirm:true,attachment:png,options:{ratio:'16:9'}}
   const picture=await send('draw',draw)
   assert.equal(picture.status,200,picture.json.error)

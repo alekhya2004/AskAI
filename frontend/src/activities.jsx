@@ -3,6 +3,7 @@ import {Check, ChevronDown, ChevronRight, RotateCcw, Clock3, ArrowRight, Graduat
 import { VoiceButton } from './components.jsx'
 import { api } from './api.js'
 import { studio } from '../../shared/studio.js'
+import { quizCard } from './exporters.js'
 
 export function Dashboard({open}){
   const [rows,set]=useState(null),[error,fail]=useState('')
@@ -38,6 +39,7 @@ function Finished({round,open,reset}){
   return <div className="sl-score">
     <span className="sl-caption">{round.timeUp?'Time is up':'Session complete'}</span>
     <h2>{round.score} / {round.total} <span> · {Math.round(round.score/round.total*100)}%</span></h2>
+    {round.queued>0&&<p className="sl-hint no-print">{round.queued} missed {round.queued===1?'item was':'items were'} added to your <button type="button" className="link-button" onClick={()=>open('review')}>Review queue</button> for spaced repetition.</p>}
     <div className="sl-row no-print"><button className="primary" onClick={reset}><RotateCcw size={15}/> Try again</button>
     <button className="soft-button" onClick={()=>open('progress')}>View dashboard</button></div>
   </div>
@@ -52,7 +54,8 @@ export function Quiz({data,round,patch,finish,open}){
   function submit(timeUp=false){
     if(finished.current || round.done)return
     finished.current=true
-    finish(qs.filter((v,n)=>ans[n]===v.answer).length,qs.length,{timeUp})
+    const review=qs.filter((v,n)=>ans[n]!==v.answer).map(v=>({activity:'practice',...quizCard(v)}))
+    finish(qs.filter((v,n)=>ans[n]===v.answer).length,qs.length,{timeUp,review})
   }
   useEffect(()=>{
     if(!started||round.done||!round.deadline)return

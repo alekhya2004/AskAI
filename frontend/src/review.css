@@ -1,0 +1,36 @@
+.review-stats {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin:6px 0 4px}
+.review-stats .panel {display:grid;gap:6px;padding:18px;margin:0}
+.review-stats strong {font-size:29px;letter-spacing:-.04em}
+.review-stats span {font-size:12px;color:var(--muted)}
+.review-card {align-items:stretch;justify-content:flex-start;text-align:left;min-height:200px;font-size:19px;margin:14px 0}
+.review-card b {white-space:pre-wrap;font-weight:600;line-height:1.5}
+.review-card hr {border:0;border-top:1px solid var(--border);width:100%;margin:2px 0}
+.review-reveal {width:100%}
+.review-grades {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
+.review-grades button {display:grid;gap:3px;justify-items:center;padding:12px}
+.review-grades small {opacity:.85}
+.review-badge {margin-left:auto;min-width:20px;padding:1px 6px;border-radius:999px;background:var(--action);color:#fff;font-size:11px;font-weight:600;text-align:center}
+.send-button.stop-button {background:var(--ink);color:var(--paper)}
+.send-button.stop-button:hover {opacity:.85}
+.link-button {color:var(--accent);text-decoration:underline;font:inherit}
+.streaming .prose::after {content:'';display:inline-block;width:7px;height:15px;margin-left:2px;vertical-align:-2px;background:var(--accent);animation:stream-blink 1s steps(2,start) infinite}
+@keyframes stream-blink {to {visibility:hidden}}
+@media (prefers-reduced-motion: reduce) {.streaming .prose::after {animation:none}}
+.sl-export {display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.print-sheet {display:none}
+@media (max-width:600px) {
+  .review-stats,.review-grades {grid-template-columns:1fr}
+}
+@media print {
+  html[data-print='sheet'] .sl-page>h1,
+  html[data-print='sheet'] .sl-page>.sl-tabs,
+  html[data-print='sheet'] .sl-output>:not(.print-sheet) {display:none!important}
+  html[data-print='sheet'] .print-sheet {display:block!important;color:#171717;font-size:11pt;line-height:1.5}
+  .print-sheet h2 {font-size:16pt;margin:0 0 8pt}
+  .print-sheet ol {padding-left:18pt}
+  .print-sheet li {break-inside:avoid;margin:0 0 9pt}
+  .print-sheet ul {list-style:none;padding-left:14pt;margin:3pt 0 0}
+  .print-sheet table {width:100%;border-collapse:collapse}
+  .print-sheet th,.print-sheet td {border:1px solid #999;padding:5pt 7pt;vertical-align:top;text-align:left}
+  .print-sheet .sheet-break {break-before:page;margin-top:0}
+}

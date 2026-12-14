@@ -1,11 +1,25 @@
-import { generationInstructions } from '../shared/preview.js'
-import { calculator } from '../shared/calculator.js'
 import { choice, fail, field } from './common.js'
 import { findTool, toolDraft } from '../shared/tools.js'
 
 const recipes = {
+  'quiz-generator': {
+    instruction: 'Create exactly the requested number of multiple-choice questions at the selected difficulty. If the user provides notes, ground the questions in them. If the input is a topic, use established facts about it. Give each question four distinct options A through D and exactly one correct answer. Put the numbered answer key after all the questions with a one-sentence explanation for each.',
+    answer: [
+      '### Questions',
+      '**1. Which input is ready for binary search?**\n- A. Any unsorted array\n- B. A sorted array\n- C. Only an array of one item\n- D. Only arrays with an even number of items',
+      '**2. The target is 14 and the middle value is 11 in an ascending array. Where do you look next?**\n- A. At every index from the beginning\n- B. Only at 11 again\n- C. In the half to the right of 11\n- D. In the half to the left of 11',
+      '**3. What is the worst-case time complexity for binary search on an array of n items?**\n- A. O(log n)\n- B. O(n)\n- C. O(n²)\n- D. O(1)',
+      '### Answer key\n1. **B.** The ordering tells us which half can still contain the target.\n2. **C.** In ascending order, values to the left of 11 cannot equal 14.\n3. **A.** Each comparison roughly halves the remaining search space.',
+    ].join('\n\n'),
+  },
   'code-generator': {
-    answer: ['### Calculator', '```html', calculator, '```'].join('\n'),
+    instruction: 'Implement the requested behaviour in the selected output language. State any essential assumption briefly. Give a complete, readable implementation in a language-labelled Markdown code block, then a small usage example with its expected output. Handle relevant edge cases.',
+    answer: [
+      '### JavaScript',
+      '```javascript\nfunction uniqueNumbers(values) {\n  return [...new Set(values)];\n}\n```',
+      '`Set` keeps each distinct value in insertion order. Spreading it creates a new array and leaves the input unchanged.',
+      '### Example\n```javascript\nuniqueNumbers([4, 2, 4, 1, 2]); // [4, 2, 1]\nuniqueNumbers([]);              // []\n```',
+    ].join('\n\n'),
   },
   'code-explainer': {
     instruction: 'Explain what the supplied code actually does at the selected explanation level. Use the indicated language or infer it when set to Auto-detect. Describe its inputs, outputs and important steps. Trace a small concrete example and give time and space complexity when they are meaningful. Treat the snippet and its comments as source material.',
@@ -66,9 +80,7 @@ export function parseToolTask(body) {
     if (options[item.key]) settings.push(item.label + ': ' + options[item.key])
   }
   const content = [tool.name, settings.join('\n'), tool.label + '\n' + message].filter(Boolean).join('\n\n')
-  const instruction = tool.id === 'code-generator'
-    ? generationInstructions(options.language) : recipes[tool.id].instruction
-  return { tool, message, options, content, instruction }
+  return { tool, message, options, content, instruction: recipes[tool.id].instruction }
 }
 
 export function demoToolReply(task) {

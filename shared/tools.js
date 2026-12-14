@@ -1,19 +1,33 @@
-import { webPage } from './preview.js'
-const languages = ['JavaScript', 'Python', 'Java', 'C', 'C++', 'C#', 'TypeScript', 'Go', 'Rust', 'SQL', 'HTML', 'CSS']
+const languages = ['JavaScript', 'Python', 'Java', 'C', 'C++', 'C#', 'TypeScript', 'Go', 'Rust', 'SQL']
 const inputLanguage = { key: 'language', label: 'Code language', choices: ['Auto-detect', ...languages] }
 
 export const tools = [
   {
+    id: 'quiz-generator',
+    name: 'Quiz Generator',
+    category: 'Student',
+    description: 'Turn a topic or your notes into multiple-choice questions with an answer key.',
+    action: 'Generate quiz',
+    label: 'Topic or study notes',
+    placeholder: 'Paste your lecture notes or enter a topic you want to practise.',
+    maxLength: 24000,
+    fields: [
+      { key: 'count', label: 'Number of questions', choices: ['3', '5', '10'] },
+      { key: 'difficulty', label: 'Difficulty', choices: ['Beginner', 'Intermediate', 'Advanced'] },
+    ],
+    example: 'Binary search works on a sorted array. Compare the target with the middle value, then discard the half that cannot contain it. Each comparison roughly halves the remaining search space, giving O(log n) time.',
+  },
+  {
     id: 'code-generator',
     name: 'Code Generator',
     category: 'Developer',
-    description: 'Generate code in your language or build and preview a web page.',
+    description: 'Describe a task to get an implementation and an example in your chosen language.',
     action: 'Generate code',
     label: 'What should the code do?',
     placeholder: 'Describe the inputs, expected output and any constraints.',
     maxLength: 6000,
-    fields: [{ key: 'language', label: 'Output language', choices: [webPage,...languages] }],
-    example: 'Build a working calculator with a dark keypad, clear and delete buttons, and support for decimals. Show the result on the page.',
+    fields: [{ key: 'language', label: 'Output language', choices: languages }],
+    example: 'Write a function that removes duplicate numbers from an array and keeps the first occurrence of each number.',
   },
   {
     id: 'code-explainer',

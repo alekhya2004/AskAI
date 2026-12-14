@@ -2,12 +2,12 @@
 
 **One AI. Endless Possibilities.**
 
-AskAI is a BCA project with 20 entries in a searchable tool directory. The React frontend calls a Node.js server that manages authentication, history, usage and Gemini requests. The presenter edition serves the frontend and API from one address.
+AskAI is a BCA project with 23 entries in a searchable tool directory. The React frontend calls a Node.js server that manages authentication, history, usage and Gemini requests. The presenter edition serves the frontend and API from one address.
 
 ## New in AskAI 2
 
 - Open **Study studio** to chat with a document, summarize it, generate timed quizzes and flashcards, practice viva answers with a microphone or keyboard, explore a mind map or outline an assignment. The tabs reuse the same source. The dashboard shows your latest results. Use Save PDF and choose the browser's PDF printer.
-- Open **AI tools** for image analysis, optional image generation and editing, SQL generation, code conversion, resume feedback and translation.
+- Open **AI tools** for image analysis, optional image generation and editing, Google Search with source links, SQL generation, code conversion, resume feedback and translation.
 - These features use live Gemini except for the dashboard, scoring controls and exports. The original local examples are still available. See [deployment and presentation instructions](PRESENTATION.md) for privacy, pricing controls and optional PostgreSQL storage.
 - Run `npm ci` and `npm run build` for the local version after editing source. Run `node scripts/build-live.mjs` to rebuild the Render edition and `npm test` to run the automated suite.
 
@@ -19,7 +19,7 @@ Follow [the live presentation guide](PRESENTATION.md) to deploy the protected pr
 
 1. Extract the entire ZIP into a normal folder. Keep its contents together.
 2. Double-click **Start-AskAI.cmd**. The packaged app needs Node.js 24 or later and opens at **http://127.0.0.1:4173**. Keep the terminal window open while using it.
-3. Choose **Study studio**, open **Summarize** and paste a few sentences. In the local demo you can also try the example in **Code Generator**.
+3. Open **AI tools → Quiz Generator → Use example → Generate quiz**. The local demo opens a three-question quiz with an answer key. You can also use **Summariser** with your own notes.
 
 The compiled frontend, backend and fonts are included. The local demo starts without an npm install, database service or API key. Type **Ctrl+C** in the server window to stop. On macOS or Linux, run `node start.mjs` in the extracted folder and open the same address.
 
@@ -35,45 +35,42 @@ For manual setup, create `backend/.env` locally and set `GEMINI_API_KEY`. With `
 | Activity | Local demo | Signed in with Gemini configured |
 | --- | --- | --- |
 | Chat | Three sample topics, shorter versions and a binary-search code follow-up | Open-ended questions and follow-ups grounded in the current chat |
-| Study summaries | Extract important sentences, key points or study notes from supplied text | Overview, five key points, plain-language explanation or study notes |
-| Five example tools | Each form has a worked example. Choose **Use example**, then its action button. | Use your own instructions, code or text and adjust the settings for that tool |
+| Summariser | Extract important sentences, key points or study notes from supplied text | Overview, five key points, plain-language explanation or study notes |
+| Six additional tools | Each form has a worked example. Choose **Use example**, then its action button. | Use your own instructions, code or text and adjust the settings for that tool |
 | History | Guest history belongs to this browser session. Register to keep access through a login | Save, reopen, search titles and messages, rename, delete and export |
 | Preferences | Brief length affects example replies | Personality, length, occupation and interests guide the model |
 | Usage | Local requests count against the app's daily limit and use zero model tokens | The dashboard records the count returned by the provider |
 
-## Selected tools
+## Original tools
 
 Choose **AI tools** in the sidebar or **Explore AI tools** on the welcome screen.
 
 | Tool | What you can do |
 | --- | --- |
-| Study summaries | Choose a format and summarize your source. |
-| Interactive quiz | Set a question count and difficulty, play a timed or untimed round and review answers. |
-| Code Generator | Generate code in your chosen language. Open Live Preview to edit and test browser projects. |
+| Notes Summarizer | Paste notes or upload a text file and choose a summary format. |
+| Quiz Generator | Set the number of questions and difficulty. Get four options per question and a separate answer key with explanations. |
+| Code Generator | Describe a task and select an output language. Get an implementation and a usage example. |
 | Code Explainer | Paste a snippet and choose an explanation level. Follow an example through the code. |
 | Bug Fixer | Paste code and optionally add the error or expected behaviour. Get a diagnosis, a correction and a check. |
 | Email Generator | Describe the purpose, add a recipient and set the tone. Get a subject and an email draft. |
 | Text Rewriter | Paste a passage and choose a goal, such as clarity, grammar or concision. |
 | AI Chat | Ask questions and continue the same conversation by typing or dictating. |
 
-## Try Live Preview in Code Generator
-
-1. Open **AI tools** and choose **Code Generator**. Select **HTML + CSS + JavaScript**.
-2. Click **Try calculator** to open a working example without a Gemini request. For a new project, describe what you want, click **Generate code**, then click **Live Preview** under the answer.
-3. Edit the page and click **Run** or press Ctrl+Enter (Cmd+Enter on Mac). On narrow screens, switch between **Editor** and **Output**. Try desktop, tablet and mobile widths, check the console, or stop the preview.
-4. Copy the code or download the HTML before leaving the conversation. Editor changes are temporary and do not overwrite the original answer.
-
-The preview supports self-contained HTML, CSS and browser JavaScript. It combines the first matching code block for each language. Other languages still generate code. The browser runs preview code inside a restricted frame with external requests blocked by default. Avoid entering secrets. Review downloaded HTML before opening it outside AskAI, where those restrictions no longer apply.
-
 ## Present the features
 
-- In **Study studio**, open **Summarize** and paste notes or upload a file. Choose **Quiz** to reuse the same material. The interactive quiz requires a Gemini connection.
+- Open **Summariser**, paste notes or upload a UTF-8 `.txt` or `.md` file, select a format and choose **Generate summary**. The resulting conversation retains both the source text and the summary. Files can contain up to 24,000 characters and must be under 100 KiB or equal to it.
 - Click the **microphone** in the message box, allow microphone access and speak. Review the transcript before sending. Dictation depends on browser support, microphone access and, in some browsers, the browser's speech service. The speaker button reads an answer aloud when speech synthesis is available.
 - Use **Show** or **Hide** in the password field when signing in or creating an account.
 - To delete a conversation, select the trash icon beside its title in **Recent chats**, or open it and choose **Delete chat**. Check the title in the confirmation. On phones, open the navigation menu to see **Recent chats**.
 - Use **Ctrl+K** or **Search chats** to find a conversation. In an open chat, use the three-dot menu to rename it, download a TXT file or print a PDF.
 - Open **Settings** to save the tutor personality or choose a preferred answer length. The moon button switches themes.
 - Read **docs/AskAI-Project-Report.pdf** for the architecture, functional requirements, diagrams, validation results and a short demonstration sequence. The companion HTML is editable.
+
+## New study features
+
+- **Streaming chat with Stop.** Chat answers appear as Gemini writes them. The square button in the message box stops the answer, discards the partial reply, releases the request so it does not count against your allowance, and keeps your message in the box. Streaming uses `POST /api/turns/stream`. Summariser, tools and the study studio still return whole answers.
+- **Review queue.** Quiz questions you get wrong and flashcards marked **Review later** are added to **Review queue** in the sidebar automatically. Each item returns on a Leitner schedule: **Again** brings it back in 10 minutes, **Good** moves it up one box and **Easy** moves it up two. Waits grow from 1 day to 3, 7, 16 and 35 days. Keys 1, 2 and 3 grade a card. Missing an item again resets it. The queue holds up to 2,000 items per account and stores them in the new `review_items` table, which is created automatically on the next start.
+- **Export study sets.** Every generated quiz and flashcard deck has **Anki** (tab-separated with import headers), **Quizlet** (paste into its import box), **CSV** and **Printable sheet** buttons. The printable sheet has a name line, the questions and a separate answer key, and you save it as a PDF from the print dialog. CSV cells that start with `=`, `+`, `-` or `@` are prefixed with an apostrophe so spreadsheets do not run them as formulas.
 
 ## Data and accounts
 

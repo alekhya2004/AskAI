@@ -69,3 +69,21 @@ CREATE TABLE IF NOT EXISTS study_results (
   created_at BIGINT NOT NULL,
   FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 );
+
+CREATE TABLE IF NOT EXISTS review_items (
+  id VARCHAR(36) PRIMARY KEY,
+  user_id VARCHAR(36) NOT NULL,
+  activity VARCHAR(12) NOT NULL,
+  topic VARCHAR(100) NOT NULL,
+  front VARCHAR(1200) NOT NULL,
+  back VARCHAR(1500) NOT NULL,
+  fingerprint CHAR(64) NOT NULL,
+  box INT NOT NULL DEFAULT 0,
+  due_at BIGINT NOT NULL,
+  created_at BIGINT NOT NULL,
+  reviewed_at BIGINT,
+  lapses INT NOT NULL DEFAULT 0,
+  UNIQUE (user_id, fingerprint),
+  UNIQUE (user_id, due_at, id),
+  FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+);

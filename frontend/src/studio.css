@@ -1,7 +1,7 @@
 .sl-page {overflow-wrap:anywhere; padding-bottom:70px}
 .sl-page>.sl-row:first-child {margin-bottom:22px}
 .sl-page .back-link {margin:0}
-.sl-row,.sl-file,.sl-tabs,.sl-choices,.sl-confirm,.sl-answers button,.sl-branch button {
+.sl-row,.sl-file,.sl-links,.sl-tabs,.sl-choices,.sl-confirm,.sl-answers button,.sl-branch button {
   display:flex;align-items:center;gap:10px;flex-wrap:wrap
 }
 .sl-row,.sl-branch button {justify-content:space-between}
@@ -12,7 +12,7 @@
 .sl-file,.sl-notice {padding:14px;background:var(--rise);border-radius:12px;font-size:13px}
 .sl-file b {flex:1}
 .sl-file img {width:72px;height:60px;border-radius:7px;object-fit:contain}
-.sl-notice button {color:var(--accent);text-decoration:underline}
+.sl-notice button,.sl-links a {color:var(--accent);text-decoration:underline}
 .sl-confirm {flex-wrap:nowrap}
 .form .sl-confirm input {width:17px;min-height:17px;flex:none;accent-color:var(--action)}
 .sl-hint,.sl-page small {font-size:12px;color:var(--muted);line-height:1.55}
@@ -20,6 +20,10 @@
 .sl-page h3 {font-size:19px;line-height:1.45;font-weight:600}
 .sl-caption,.sl-card small {font-size:11px;font-weight:700;letter-spacing:.1em;color:var(--accent);text-transform:uppercase}
 .sl-image {width:100%;max-height:70vh;object-fit:contain;border-radius:12px;background:var(--rise)}
+.sl-links {padding-top:15px;border-top:1px solid var(--hair)}
+.sl-links h3 {width:100%}
+.sl-links a {display:inline-flex;align-items:center;gap:6px;padding:6px 12px;border-radius:10px;background:var(--tint);font-size:13px}
+.sl-links iframe {width:100%;height:125px;border:0;background:white;border-radius:10px}
 .sl-review,.sl-record {padding:18px 0;border-top:1px solid var(--hair);break-inside:avoid}
 .sl-review p {margin:8px 0}
 .sl-review strong,.sl-score h2 span {color:var(--accent)}
@@ -72,10 +76,10 @@
   .tool-scroll:has(.sl-page) {display:block!important;height:auto!important;overflow:visible!important}
   .sl-page {padding:0;width:100%;margin:0;color:#171717}
   .sl-page .panel {padding:0;border:0;box-shadow:none}
-  .sl-page .no-print,.sl-page .page-lead,.sl-page .soft-button {display:none!important}
+  .sl-page .no-print,.sl-page .page-lead,.sl-page .soft-button,.sl-links iframe {display:none!important}
   .sl-output {display:block}
   .sl-branch ul[hidden] {display:block}
   .sl-branch,.sl-card,.sl-score {break-inside:avoid}
   .sl-root {color:#171717}
-
+  .sl-links a:after {content:attr(href);font-size:9pt}
 }

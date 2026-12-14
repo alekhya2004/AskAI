@@ -1,22 +1,20 @@
-import { PreviewButton } from './CodeSandbox.jsx'
-import { calculator } from '../../shared/calculator.js'
-import { previewLanguages, webPage } from '../../shared/preview.js'
 import { studio } from '../../shared/studio.js'
 import React from 'react'
 import {
   ArrowLeft, ArrowRight, ArrowUpRight, BookOpenCheck, Braces, Bug, FileText,
-  FileQuestion,Layers,Mic,Network,GraduationCap,ChartColumn,Image,Palette,Languages,Database,ScanText,Mail, MessageSquare, PencilLine, CodeXml,
+  FileQuestion,Layers,Mic,Network,GraduationCap,ChartColumn,Image,Palette,Languages,Database,Globe,ScanText,Mail, MessageSquare, PencilLine, CodeXml,
 } from 'lucide-react'
 import { tools, toolDraft } from '../../shared/tools.js'
 
 const icons = {
   ask:FileQuestion,condense:FileText,practice:BookOpenCheck,flash:Layers,viva:Mic,mind:Network,assignment:GraduationCap,
-  progress:ChartColumn,analyze:Image,draw:Palette,convert:CodeXml,sql:Database,resume:ScanText,translate:Languages,
-  chat: MessageSquare, 'code-generator': Braces,
+  progress:ChartColumn,analyze:Image,draw:Palette,convert:CodeXml,sql:Database,resume:ScanText,translate:Languages,web:Globe,
+  summary: FileText, chat: MessageSquare, 'quiz-generator': BookOpenCheck, 'code-generator': Braces,
   'code-explainer': CodeXml, 'bug-fixer': Bug, 'email-generator': Mail, 'text-rewriter': PencilLine,
 }
-const categories = { Study:'lavender',Visual:'peach',Developer: 'mint', Professional: 'peach', General: 'lavender' }
+const categories = { Study:'lavender',Visual:'peach',Student: 'lavender', Developer: 'mint', Professional: 'peach', General: 'lavender' }
 const directory = [
+  { id: 'summary', name: 'Notes Summarizer', category: 'Student', description: 'Condense lecture notes into an overview, key points or study notes.' },
   ...tools,
   ...Object.entries(studio).map(([id,[name,description,category]])=>({id,name,description,category})),
   { id: 'chat', name: 'AI Chat', category: 'General', description: 'Ask a question and work through the answer in a conversation.' },
@@ -24,9 +22,7 @@ const directory = [
 
 export function ToolsDirectory({ open }) {
   const [search,setSearch]=React.useState('')
-  const query = search.trim().toLowerCase()
-  const aliases = {condense:'notes summarizer summariser', practice:'quiz generator'}
-  const visible = directory.filter(t => [t.name, t.category, t.description, aliases[t.id]].join(' ').toLowerCase().includes(query))
+  const visible=directory.filter(t=>[t.name,t.category,t.description].join(' ').toLowerCase().includes(search.trim().toLowerCase()))
   return (
     <section className="page-width tool-page directory-page">
       <header className="directory-heading">
@@ -86,7 +82,7 @@ export function ToolForm({ tool, draft, change, run, busy, error, session, back,
         </div>
         <textarea id="tool-source" rows={tool.code ? 8 : 5} required disabled={busy}
           className={tool.code ? 'code-input' : undefined} spellCheck={!tool.code}
-          maxLength={tool.maxLength} value={draft.message} placeholder={draft.options.language === webPage ? 'Build a responsive to-do list with filters and a count of remaining tasks.' : tool.placeholder}
+          maxLength={tool.maxLength} value={draft.message} placeholder={tool.placeholder}
           onChange={(event) => change({ ...draft, message: event.target.value })} />
         <div className="source-count">{draft.message.length.toLocaleString()} / {tool.maxLength.toLocaleString()} characters</div>
         <div className="form-grid tool-options">
@@ -107,14 +103,6 @@ export function ToolForm({ tool, draft, change, run, busy, error, session, back,
             </div>
           ))}
         </div>
-        {tool.id === 'code-generator' && previewLanguages.includes(draft.options.language) && (
-          <div className="preview-field">
-            <div><strong>Live Preview</strong>
-              <p>Generate code, then open Live Preview in the reply to edit and run it. Try the calculator without an AI request.</p>
-            </div>
-            <PreviewButton source={calculator} demo/>
-          </div>
-        )}
         {session.mode === 'demo' && (
           <p className="field-help tool-help">
             Local demo runs the built-in example.{' '}

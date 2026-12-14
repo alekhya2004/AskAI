@@ -46,12 +46,13 @@ test('Private presentation sends fresh prompts from every tool to Gemini and rep
   assert.equal(first.json.messages[1].engine,'gemini')
   await ask({kind:'chat',conversationId:first.json.chat.id,message:'Give a database example.'})
   assert.equal(posts[1].contents[0].parts[0].text,'What is a B-tree?')
-  const summary = await post('studio',{action:'condense',options:{format:'Plain language'},text:'A primary key uniquely identifies each row.',requestId:randomUUID()},cookie)
+  const summary = await ask({kind:'summary',format:'Plain language',message:'A primary key uniquely identifies each row.'})
   assert.equal(summary.json.messages[1].engine,'gemini')
-  assert.match(posts[2].systemInstruction.parts[0].text,/simple terms/)
+  assert.match(posts[2].systemInstruction.parts[0].text,/plain language/)
   for (const tool of tools) {
     const message = 'Custom ' + randomUUID()
-    const options = tool.id === 'code-generator' ? {language:'Java'} : {}
+    const options = tool.id === 'quiz-generator' ? {count:'5',difficulty:'Intermediate'} :
+      tool.id === 'code-generator' ? {language:'Java'} : {}
     const reply = await ask({kind:'tool',toolId:tool.id, message,options})
     assert.equal(reply.status,200,tool.id)
     const sent = posts.at(-1).contents.at(-1).parts[0].text
@@ -66,7 +67,7 @@ test('Private presentation sends fresh prompts from every tool to Gemini and rep
     assert.match(failure.json.error,new RegExp(String(status)))
   }
   const usage = (await call('GET','/api/usage',{cookie})).json
-  assert.equal(usage.rows.reduce((n,r)=>n+r.tokens,0),8*27)
+  assert.equal(usage.rows.reduce((n,r)=>n+r.tokens,0),9*27)
   assert.equal(usage.rows.every(r=>r.engine==='gemini'),true)
   for (const secret of [env.GEMINI_API_KEY,env.PRESENTER_PASSWORD])
     assert.ok(!JSON.stringify([session,signed.json,usage,posts]).includes(secret))

@@ -4,7 +4,7 @@ import { promisify } from 'node:util'
 export const defaults = { style: 'Friendly', answer_length: 'Balanced', occupation: '', interests: '' }
 export const styles = ['Friendly', 'Professional', 'Tutor']
 export const lengths = ['Brief', 'Balanced', 'Detailed']
-
+export const formats = ['Overview', 'Five key points', 'Plain language', 'Study notes']
 export const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
 export const day = 86_400_000
 export const digest = (value) => createHash('sha256').update(value).digest('hex')
