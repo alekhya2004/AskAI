@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
+import { SandboxDrawer, useCodeSandbox } from './CodeSandbox.jsx'
 import { ArrowUp, AudioLines, Check, Copy, Mic, Paperclip, Square, Volume2, X } from 'lucide-react'
 
 export function Mark({ hero = false }) {
@@ -207,7 +208,8 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
     </div>
   )
 }
-export function Thread({ messages, pending, name }) {
+export function Thread({ messages, pending, name, localPreview }) {
+  const sandbox = useCodeSandbox()
   const bottom = useRef(null)
   const [copied, setCopied] = useState(null),
     [speaking, setSpeaking] = useState(null),
@@ -256,7 +258,7 @@ export function Thread({ messages, pending, name }) {
           ) : (
             <>
               <div className="prose">
-                <Markdown skipHtml>{m.content}</Markdown>
+                <Markdown skipHtml components={localPreview ? sandbox.markdownComponents : undefined}>{m.content}</Markdown>
               </div>
               <div className="message-tools">
                 <button onClick={() => copy(m)} title="Copy reply" aria-label="Copy reply">
@@ -293,6 +295,7 @@ export function Thread({ messages, pending, name }) {
           {error}
         </p>
       )}
+      {localPreview && <SandboxDrawer preview={sandbox.preview} onClose={sandbox.closePreview} />}
       <div ref={bottom} />
     </div>
   )

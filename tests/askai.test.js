@@ -90,15 +90,18 @@ test('Document summaries use supplied text; unavailable demo features consume no
     cookie = await guest(call)
   const text =
     'The library opens on Monday. Readers borrow books for fourteen days. Library members may renew books once. The new catalogue lists every book.'
+  const summarize = format => call('POST', '/api/studio', {cookie, body: {
+    action:'condense', text, options:{format}, filename:'notes.txt',requestId:randomUUID(),
+  }})
   for (const format of ['Overview', 'Five key points', 'Study notes']) {
-    const r = await turn(call, cookie, { kind: 'summary', message: text, format, filename: 'notes.txt' })
+    const r = await summarize(format)
     assert.equal(r.status, 200)
     assert.match(r.json.messages[0].content, /notes\.txt/)
     assert.match(r.json.messages[1].content, /books|library|Library|catalogue/)
     assert.equal(r.json.messages[1].engine, 'demo')
   }
   assert.equal(
-    (await turn(call, cookie, { kind: 'summary', message: text, format: 'Plain language' })).status,
+    (await summarize('Plain language')).status,
     422
   )
   assert.equal((await turn(call, cookie, { message: 'An unrelated open-ended question' })).status, 422)
@@ -145,11 +148,10 @@ test('Gemini transport sends the profile and context server-side, returns text a
   assert.equal((await call('GET', '/api/session', { cookie: freshGuest })).json.mode, 'demo')
   assert.equal(requests.length, 2)
 })
-test('All six tool examples save independent chats, and retries or invalid drafts do not double-count usage', async (t) => {
+test('All five tool examples save independent chats, and retries or invalid drafts do not double-count usage', async (t) => {
   const { call } = await fixture(t)
   const cookie = await guest(call)
   const answerMarkers = {
-    'quiz-generator': /### Answer key/,
     'code-generator': /function uniqueNumbers/,
     'code-explainer': /prefix sum/,
     'bug-fixer': /i < values\.length/,
@@ -170,17 +172,17 @@ test('All six tool examples save independent chats, and retries or invalid draft
     assert.deepEqual((await turn(call, cookie, payload)).json, result.json)
     assert.equal((await turn(call, cookie, { ...payload, message: 'A different task' })).status, 409)
   }
-  assert.equal(ids.size, 6)
-  const base = { kind: 'tool', toolId: 'quiz-generator', message: tools[0].example }
+  assert.equal(ids.size, 5)
+  const base = { kind: 'tool', toolId: 'code-generator', message: tools[0].example }
   for (const invalid of [
-    { toolId: 'missing-tool' }, { options: { difficulty: 'unknown' } },
-    { options: { count: 3 } }, { options: { other: 'value' } }, { options: null },
+    { toolId: 'missing-tool' }, { options: { language: 'unknown' } },
+    { options: { language: 3 } }, { options: { other: 'value' } }, { options: null },
     { message: '   ' }, { message: 'x'.repeat(24001) },
   ]) assert.equal((await turn(call, cookie, { ...base, ...invalid })).status, 400)
   assert.equal((await turn(call, cookie, { ...base, message: 'Operating systems' })).status, 422)
-  assert.equal((await turn(call, cookie, { ...base, options: { count: '5' } })).status, 422)
+  assert.equal((await turn(call, cookie, { ...base, options: { language: 'Python' } })).status, 422)
   const { rows } = (await call('GET', '/api/usage', { cookie })).json
-  assert.deepEqual(rows.map((r) => [r.request_type, r.requests, r.tokens]), [['tool', 6, 0]])
+  assert.deepEqual(rows.map((r) => [r.request_type, r.requests, r.tokens]), [['tool', 5, 0]])
 })
 
 test('Custom tool forms use distinct instructions on the same Gemini model and keep settings for follow-ups', async (t) => {
@@ -192,18 +194,17 @@ test('Custom tool forms use distinct instructions on the same Gemini model and k
   const { call } = await fixture(t, { ai })
   const { cookie } = await call('POST', '/api/register', { body: creds })
   const variants = [
-    ['quiz-generator', 'Relational database normalisation', { count: '5', difficulty: 'Advanced' }, /four distinct options/],
     ['code-generator', 'Return the longest word in a list.', { language: 'Python' }, /implementation/],
     ['code-explainer', '    return list(reversed(items))', { language: 'Python', level: 'Intermediate' }, /Trace a small/],
     ['bug-fixer', 'const last = xs => xs[xs.length];', { symptom: 'The final item is undefined', language: 'JavaScript' }, /corrected snippet/],
     ['email-generator', 'Request feedback on the updated draft.', { recipient: 'My editor', tone: 'Formal' }, /subject line/],
     ['text-rewriter', 'We can meet at noon on Tuesday.', { goal: 'Make concise' }, /rewritten passage/],
   ]
-  let quiz
-  const quizId = randomUUID()
+  let generation
+  const generationId = randomUUID()
   for (const [toolId, message, options, marker] of variants) {
     const payload = { kind: 'tool', toolId, message, options }
-    if (toolId === 'quiz-generator') payload.requestId = quizId
+    if (toolId === 'code-generator') payload.requestId = generationId
     const result = await turn(call, cookie, payload)
     assert.equal(result.status, 200)
     assert.equal(result.json.messages[1].engine, 'gemini')
@@ -215,18 +216,18 @@ test('Custom tool forms use distinct instructions on the same Gemini model and k
     assert.ok(text.endsWith(message))
     for (const value of Object.values(options)) assert.ok(text.includes(value))
     assert.equal(result.json.messages[0].content, text)
-    if (toolId === 'quiz-generator') quiz = result.json
+    if (toolId === 'code-generator') generation = result.json
   }
-  assert.equal(new Set(calls.map((c) => c.body.systemInstruction.parts[0].text)).size, 6)
+  assert.equal(new Set(calls.map((c) => c.body.systemInstruction.parts[0].text)).size, 5)
   const [, message, options] = variants[0]
   assert.equal((await turn(call, cookie, {
-    kind: 'tool', toolId: 'quiz-generator', message, options: { ...options, count: '10' }, requestId: quizId,
+    kind: 'tool', toolId: 'code-generator', message, options: { ...options, language: 'Java' }, requestId: generationId,
   })).status, 409)
-  assert.equal(calls.length, 6)
-  assert.equal((await turn(call, cookie, { conversationId: quiz.chat.id, message: 'Explain answer two.' })).status, 200)
-  assert.equal(calls.at(-1).body.contents[0].parts[0].text, quiz.messages[0].content)
+  assert.equal(calls.length, 5)
+  assert.equal((await turn(call, cookie, { conversationId: generation.chat.id, message: 'Explain the function.' })).status, 200)
+  assert.equal(calls.at(-1).body.contents[0].parts[0].text, generation.messages[0].content)
   const { rows } = (await call('GET', '/api/usage', { cookie })).json
-  assert.equal(rows.find((r) => r.request_type === 'tool').tokens, 6 * 17)
+  assert.equal(rows.find((r) => r.request_type === 'tool').tokens, 5 * 17)
 })
 test('A failed provider call can be retried; parallel sends share the account allowance safely', async (t) => {
   let release, go
@@ -301,4 +302,22 @@ test('Input boundaries, private configuration and bounded conversation context',
   assert.match(longDocument[0].parts[0].text, /^First\./)
   assert.match(longDocument[0].parts[0].text, /Ending\.$/)
   assert.ok(longDocument.reduce((n, x) => n + x.parts[0].text.length, 0) <= 24000)
+})
+
+test('Saved conversations from retired tools can still be searched and opened',async t=>{
+  const {db,call}=await fixture(t)
+  const cookie=await guest(call)
+  const {user}= (await call('GET','/api/session',{cookie})).json
+  for(const title of ['Quiz Generator','Web search','Notes Summarizer']){
+    const id=randomUUID()
+    await db.write(async sql=>{
+      const stamp=Date.now()
+      await sql.run('INSERT INTO conversations(id,user_id,title,created_at,updated_at) VALUES(?,?,?,?,?)',[id,user.id,title,stamp,stamp])
+      await sql.run('INSERT INTO messages(conversation_id,seq_no,speaker,content,engine,created_at) VALUES(?,?,?,?,?,?)',[id,1,'assistant','Saved answer','gemini',stamp])
+    })
+    const search=await call('GET','/api/chats?q='+encodeURIComponent(title),{cookie})
+    assert.equal(search.json[0].id,id)
+    const saved=await call('GET','/api/chats/'+id,{cookie})
+    assert.equal(saved.json.messages[0].content,'Saved answer')
+  }
 })

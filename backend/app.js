@@ -224,10 +224,11 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
     })
     res.json({ ok: true })
   })
+  const upload = express.json({limit:'9mb'})
   api.post('/studio', throttle(30,60_000), (req,res,next)=>{
-    if(req.account.guest || !getAssistant().configured) fail(403,'Sign in and connect Gemini to use these tools.')
-    next()
-  }, express.json({limit:'9mb'}), async (req,res)=>{
+    const parse = req.account.guest || !getAssistant().configured ? small : upload
+    parse(req,res,next)
+  }, async (req,res)=>{
     if(!req.body || typeof req.body!=='object')fail(400,'Missing studio request.')
     res.json(await handleTurn({db,config,ai:getAssistant(),user:req.account,body:req.body,studio:true}))
   })

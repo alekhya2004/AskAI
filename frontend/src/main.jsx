@@ -11,7 +11,6 @@ import {
   ChevronRight,
   CircleUserRound,
   Clapperboard,
-  FileText,
   LayoutGrid,
   LogOut,
   Menu,
@@ -29,7 +28,7 @@ import {
 } from 'lucide-react'
 import { api, exportText } from './api.js'
 import { Composer, Dialog, Mark, Thread } from './components.jsx'
-import { Auth, FindChats, Settings, Summariser, Usage } from './pages.jsx'
+import { Auth, FindChats, Settings, Usage } from './pages.jsx'
 import { findTool, toolDraft } from '../../shared/tools.js'
 import { ToolForm, ToolsDirectory } from './tools.jsx'
 import './styles.css'
@@ -61,8 +60,7 @@ const starters = [
     prompt: 'Make a three-day revision plan for my exams.',
   },
 ]
-const names = { chat: 'Chat', summary: 'Summariser', tools: 'AI tools', settings: 'Settings', usage: 'Usage' }
-const emptySource = { text: '', name: '' }
+const names = { chat: 'Chat', tools: 'AI tools', settings: 'Settings', usage: 'Usage' }
 function getLast(id) {
   try {
     return sessionStorage.getItem('askai:last:' + id)
@@ -90,9 +88,7 @@ function App() {
   const [items, setItems] = useState([]),
     [chat, setChat] = useState(null),
     [messages, setMessages] = useState([])
-  const [draft, setDraft] = useState(''),
-    [source, setSource] = useState(emptySource),
-    [format, setFormat] = useState('Overview')
+  const [draft, setDraft] = useState('')
   const [toolDrafts, setToolDrafts] = useState({})
   const [lab, setLab] = useState({})
   const activeTool = findTool(page)
@@ -318,7 +314,6 @@ function App() {
       setLast(user.id, data.chat.id)
       if (session.presentation && data.messages.at(-1)?.engine === 'gemini')
         setSession(current => ({ ...current, answered: true }))
-      if (kind === 'summary') setSource(emptySource)
       if (kind === 'tool') setToolDrafts((previous) => {
         const next = { ...previous }
         delete next[payload.toolId]
@@ -349,7 +344,7 @@ function App() {
       const data = await api('/studio', 'POST', {...payload,requestId:crypto.randomUUID()})
       historyVersion.current++
       setItems(old=>[data.chat,...old.filter(c=>c.id!==data.chat.id)])
-      setSession(current=>({...current,answered:true}))
+      if (data.messages.at(-1)?.engine === 'gemini') setSession(current=>({...current,answered:true}))
       return data
     } catch(e) {
       if(e.status===401){
@@ -410,15 +405,11 @@ function App() {
     const selected = e.target.files?.[0]
     e.target.value = ''
     if (!selected) return
-    navigate('summary')
     try {
-      const material=await readSource(selected)
-      if(material.attachment){
-        const target=page!=='summary'&&selected.type.startsWith('image/')?'analyze':'condense'
-        setLab(old=>withSource(old,target==='analyze'?'analyze':'study',material))
-        navigate(target)
-      }else setSource(material)
-      setError('')
+      const material = await readSource(selected)
+      const image = material.attachment?.mimeType.startsWith('image/')
+      setLab(old => withSource(old, image ? 'analyze' : 'study', material))
+      navigate(image ? 'analyze' : 'condense')
     } catch (err) {
       setError(err.message)
     }
@@ -432,7 +423,6 @@ function App() {
       setMessages([])
       setChat(null)
       setDraft('')
-      setSource(emptySource)
       setToolDrafts({})
       setLab({})
     }
@@ -531,14 +521,6 @@ function App() {
           </button>
           <button className={studio[page]?.[2]==='Study'?'active':''} disabled={busy} onClick={()=>navigate('ask')}>
             <BookOpen size={17}/> Study studio
-          </button>
-          <button
-            className={page === 'summary' ? 'active' : ''}
-            disabled={busy}
-            onClick={() => navigate('summary')}
-          >
-            <FileText size={17} />
-            Summariser
           </button>
           <button
             className={page === 'usage' ? 'active' : ''}
@@ -734,7 +716,7 @@ function App() {
               )}
             </div>
             <div className="thread-scroll">
-              <Thread messages={messages} pending={pending} name={user.name} />
+              <Thread localPreview={!session.presentation} messages={messages} pending={pending} name={user.name} />
             </div>
             <div className="sticky-compose">{composer}</div>
           </>
@@ -756,20 +738,6 @@ function App() {
                 connect={() => navigate('settings', 'Connection')}
                 signIn={() => showDialog('login')}
               />
-            ) : page === 'summary' ? (
-              <Summariser
-                study={()=>{setLab(old=>withSource(old,'study',source));navigate('condense')}}
-                source={source}
-                setSource={setSource}
-                format={format}
-                setFormat={setFormat}
-                mode={session.mode}
-                onPick={() => fileInput.current?.click()}
-                run={() => send({ kind: 'summary', message: source.text.trim(), format, filename: source.name })}
-                busy={busy}
-                error={error}
-                setError={setError}
-              />
             ) : page === 'settings' ? (
               <Settings
                 key={section + user.id}
@@ -780,7 +748,7 @@ function App() {
             ) : (
               <Usage user={user} />
             )}
-            {error && page !== 'summary' && !activeTool && (
+            {error && !activeTool && (
               <p className="error page-width" role="alert">
                 {error}
               </p>
