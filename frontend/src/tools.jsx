@@ -1,3 +1,6 @@
+import { PreviewButton } from './CodeSandbox.jsx'
+import { calculator } from '../../shared/calculator.js'
+import { previewLanguages, webPage } from '../../shared/preview.js'
 import { studio } from '../../shared/studio.js'
 import React from 'react'
 import {
@@ -83,7 +86,7 @@ export function ToolForm({ tool, draft, change, run, busy, error, session, back,
         </div>
         <textarea id="tool-source" rows={tool.code ? 8 : 5} required disabled={busy}
           className={tool.code ? 'code-input' : undefined} spellCheck={!tool.code}
-          maxLength={tool.maxLength} value={draft.message} placeholder={tool.placeholder}
+          maxLength={tool.maxLength} value={draft.message} placeholder={draft.options.language === webPage ? 'Build a responsive to-do list with filters and a count of remaining tasks.' : tool.placeholder}
           onChange={(event) => change({ ...draft, message: event.target.value })} />
         <div className="source-count">{draft.message.length.toLocaleString()} / {tool.maxLength.toLocaleString()} characters</div>
         <div className="form-grid tool-options">
@@ -104,6 +107,14 @@ export function ToolForm({ tool, draft, change, run, busy, error, session, back,
             </div>
           ))}
         </div>
+        {tool.id === 'code-generator' && previewLanguages.includes(draft.options.language) && (
+          <div className="preview-field">
+            <div><strong>Live Preview</strong>
+              <p>Generate code, then open Live Preview in the reply to edit and run it. Try the calculator without an AI request.</p>
+            </div>
+            <PreviewButton source={calculator} demo/>
+          </div>
+        )}
         {session.mode === 'demo' && (
           <p className="field-help tool-help">
             Local demo runs the built-in example.{' '}

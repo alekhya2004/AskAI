@@ -1,3 +1,4 @@
+import { servePreview } from './preview.js'
 import express from 'express'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { join } from 'node:path'
@@ -31,6 +32,7 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
       imageModel: env.GEMINI_IMAGE_MODEL?.trim()||'gemini-nano-banana-2.1',
       imageLimit:/^[1-9]\d{0,2}$/.test(env.IMAGE_DAILY_LIMIT)?Number(env.IMAGE_DAILY_LIMIT):3 }
   app.disable('x-powered-by')
+  app.get('/api/code-preview',servePreview)
   app.use((req, res, next) => {
     res.set({
       'X-Content-Type-Options': 'nosniff',

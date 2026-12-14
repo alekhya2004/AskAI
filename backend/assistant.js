@@ -250,7 +250,7 @@ export function createAssistant(env, transport = fetch) {
       body: JSON.stringify({
         systemInstruction: { parts: [{ text: guidance }] },
         contents,
-        generationConfig: { maxOutputTokens: task?.studio ? 8192 : 4096,
+        generationConfig: { maxOutputTokens: task?.studio || task?.tool.id==='code-generator' ? 8192 : 4096,
           ...(task?.schema ? {responseMimeType:'application/json',responseSchema:task.schema} : {}) },
       }),
     })

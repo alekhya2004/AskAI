@@ -1,4 +1,5 @@
-const languages = ['JavaScript', 'Python', 'Java', 'C', 'C++', 'C#', 'TypeScript', 'Go', 'Rust', 'SQL']
+import { webPage } from './preview.js'
+const languages = ['JavaScript', 'Python', 'Java', 'C', 'C++', 'C#', 'TypeScript', 'Go', 'Rust', 'SQL', 'HTML', 'CSS']
 const inputLanguage = { key: 'language', label: 'Code language', choices: ['Auto-detect', ...languages] }
 
 export const tools = [
@@ -6,13 +7,13 @@ export const tools = [
     id: 'code-generator',
     name: 'Code Generator',
     category: 'Developer',
-    description: 'Describe a task to get an implementation and an example in your chosen language.',
+    description: 'Generate code in your language or build and preview a web page.',
     action: 'Generate code',
     label: 'What should the code do?',
     placeholder: 'Describe the inputs, expected output and any constraints.',
     maxLength: 6000,
-    fields: [{ key: 'language', label: 'Output language', choices: languages }],
-    example: 'Write a function that removes duplicate numbers from an array and keeps the first occurrence of each number.',
+    fields: [{ key: 'language', label: 'Output language', choices: [webPage,...languages] }],
+    example: 'Build a working calculator with a dark keypad, clear and delete buttons, and support for decimals. Show the result on the page.',
   },
   {
     id: 'code-explainer',
