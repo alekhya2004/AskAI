@@ -4,6 +4,14 @@
 
 AskAI is a BCA project with 20 entries in a searchable tool directory. The React frontend calls a Node.js server that manages authentication, history, usage and Gemini requests. The presenter edition serves the frontend and API from one address.
 
+## Chat and study features
+
+- **Chat** displays the reply as it arrives. Select the square Stop button to cancel a response and keep your question for editing.
+- **Study studio** accepts pasted and dropped files. Document chat keeps the follow-up field at the bottom of the discussion.
+- **Review queue** schedules missed quiz questions and flashcards for practice. Reveal an answer and choose Again, Good or Easy.
+- **Export** a quiz or flashcard set for Anki, Quizlet, CSV or printing.
+- **Code Generator** opens web projects in Live Preview. Use **Try calculator** without a model call.
+
 ## New in AskAI 2
 
 - Open **Study studio** to chat with a document, summarize it, generate timed quizzes and flashcards, practice viva answers with a microphone or keyboard, explore a mind map or outline an assignment. The tabs reuse the same source. The dashboard shows your latest results. Use Save PDF and choose the browser's PDF printer.

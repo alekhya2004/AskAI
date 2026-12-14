@@ -24,7 +24,7 @@ const lease = 100_000
 export const midnightUTC = (now) => Math.floor(now / day) * day
 export const quotaFor = (user, conf) => (user.plan === 'Pro' ? conf.proLimit : conf.freeLimit)
 
-export async function handleTurn({ db, user, config, ai, body, studio = false }) {
+export async function handleTurn({ db, user, config, ai, body, studio = false, onChunk, signal }) {
   if(studio && (!ai.configured || user.guest) && (body.action!=='condense' || body.attachment)) fail(403,'Sign in to a Gemini-enabled workspace for this tool.')
   const kind = studio ? 'studio' : choice(body.kind, ['chat', 'tool'], 'task')
   const task = studio ? parseStudio(body,config) : kind === 'tool' ? parseToolTask(body) : null
@@ -103,6 +103,8 @@ export async function handleTurn({ db, user, config, ai, body, studio = false })
       message,
       engine,
       imageModel: config.imageModel,
+      onChunk,
+      signal,
       prefs: reserved.prefs,
       history: reserved.history,
     })

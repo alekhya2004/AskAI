@@ -5335,10 +5335,10 @@ var require_raw_body = __commonJS({
       var limit = bytes.parse(opts.limit);
       var length = opts.length != null && !isNaN(opts.length) ? parseInt(opts.length, 10) : null;
       if (done) {
-        return readStream(stream, encoding, length, limit, wrap(done));
+        return readStream2(stream, encoding, length, limit, wrap(done));
       }
       return new Promise(function executor(resolve, reject) {
-        readStream(stream, encoding, length, limit, function onRead(err, buf) {
+        readStream2(stream, encoding, length, limit, function onRead(err, buf) {
           if (err) return reject(err);
           resolve(buf);
         });
@@ -5350,7 +5350,7 @@ var require_raw_body = __commonJS({
         stream.pause();
       }
     }
-    function readStream(stream, encoding, length, limit, callback) {
+    function readStream2(stream, encoding, length, limit, callback) {
       var complete = false;
       var sync = true;
       if (limit !== null && length !== null && length > limit) {
@@ -15847,14 +15847,14 @@ var require_object_inspect = __commonJS({
     var gPO = (typeof Reflect === "function" ? Reflect.getPrototypeOf : Object.getPrototypeOf) || ([].__proto__ === Array.prototype ? function(O) {
       return O.__proto__;
     } : null);
-    function addNumericSeparator(num, str2) {
-      if (num === Infinity || num === -Infinity || num !== num || num && num > -1e3 && num < 1e3 || $test.call(/e/, str2)) {
+    function addNumericSeparator(num2, str2) {
+      if (num2 === Infinity || num2 === -Infinity || num2 !== num2 || num2 && num2 > -1e3 && num2 < 1e3 || $test.call(/e/, str2)) {
         return str2;
       }
       var sepRegex = /[0-9](?=(?:[0-9]{3})+(?![0-9]))/g;
-      if (typeof num === "number") {
-        var int = num < 0 ? -$floor(-num) : $floor(num);
-        if (int !== num) {
+      if (typeof num2 === "number") {
+        var int = num2 < 0 ? -$floor(-num2) : $floor(num2);
+        if (int !== num2) {
           var intStr = String(int);
           var dec = $slice.call(str2, intStr.length + 1);
           return $replace.call(intStr, sepRegex, "$&_") + "." + $replace.call($replace.call(dec, /([0-9]{3})/g, "$&_"), /_$/, "");
@@ -17531,9 +17531,9 @@ var require_utils2 = __commonJS({
       var max = min;
       var keys = Object.keys(obj2);
       for (var i = 0; i < keys.length; ++i) {
-        var num = parseInt(keys[i], 10);
-        if (String(num) === keys[i] && num > max) {
-          max = num;
+        var num2 = parseInt(keys[i], 10);
+        if (String(num2) === keys[i] && num2 > max) {
+          max = num2;
         }
       }
       return max;
@@ -23965,7 +23965,7 @@ var require_express2 = __commonJS({
 
 // backend/presentation.js
 import { fileURLToPath } from "node:url";
-import { randomUUID as randomUUID3 } from "node:crypto";
+import { randomUUID as randomUUID4 } from "node:crypto";
 
 // backend/preview.js
 function startRunner() {
@@ -24037,8 +24037,8 @@ function servePreview(_req, res) {
 }
 
 // backend/app.js
-var import_express = __toESM(require_express2(), 1);
-import { randomBytes as randomBytes2, randomUUID as randomUUID2 } from "node:crypto";
+var import_express2 = __toESM(require_express2(), 1);
+import { randomBytes as randomBytes2, randomUUID as randomUUID3 } from "node:crypto";
 import { join } from "node:path";
 
 // backend/common.js
@@ -24684,6 +24684,50 @@ function modelHistory(history) {
   }
   return entries;
 }
+async function readStream(response, onChunk) {
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = "", text = "", tokens = 0;
+  function consume(line) {
+    if (!line.startsWith("data:")) return;
+    const payload = line.slice(5).trim();
+    if (!payload || payload === "[DONE]") return;
+    let event;
+    try {
+      event = JSON.parse(payload);
+    } catch {
+      return;
+    }
+    const total = Number(event.usageMetadata?.totalTokenCount);
+    if (total > 0) tokens = Math.floor(total);
+    for (const part of event.candidates?.[0]?.content?.parts || [])
+      if (!part.thought && typeof part.text === "string" && part.text) {
+        text += part.text;
+        onChunk(part.text);
+      }
+  }
+  try {
+    for (; ; ) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      let at;
+      while ((at = buffer.indexOf("\n")) >= 0) {
+        consume(buffer.slice(0, at).replace(/\r$/, ""));
+        buffer = buffer.slice(at + 1);
+      }
+    }
+    buffer += decoder.decode();
+    if (buffer.trim()) consume(buffer.trim());
+  } catch (error) {
+    if (error.name === "AbortError" || error.name === "TimeoutError")
+      fail(504, "Gemini took too long. Retry or shorten your request.");
+    fail(503, "The Gemini stream was interrupted. Your draft is ready to retry.");
+  }
+  text = text.trim();
+  if (!text) fail(422, "Gemini returned no displayable text. Try asking in a different way.");
+  return { text, tokens };
+}
 function createAssistant(env, transport = fetch) {
   const key = env.GEMINI_API_KEY?.trim();
   const configuredModel = (env.GEMINI_MODEL || "auto").trim();
@@ -24720,7 +24764,7 @@ function createAssistant(env, transport = fetch) {
       fail(502, "Google rejected the request (HTTP 400). Check the selected model supports this tool. For files, retry with a smaller, unlocked document or image.");
     }
     if (!response.ok) fail(503, "Gemini is temporarily unavailable (HTTP " + response.status + "). Your draft is ready to retry.");
-    return response.json();
+    return options.raw ? response : response.json();
   }
   async function discover(signal) {
     const names = [];
@@ -24775,9 +24819,12 @@ function createAssistant(env, transport = fetch) {
     ].join("\n");
     const contents = kind === "chat" || task?.tool.id === "ask" ? modelHistory(history) : [];
     contents.push({ role: "user", parts: [...task?.file ? [{ inlineData: task.file }] : [], { text: task ? task.content : message }] });
-    const signal = AbortSignal.timeout(45e3);
+    const timeout = AbortSignal.timeout(45e3);
+    const signal = input.signal ? AbortSignal.any([timeout, input.signal]) : timeout;
     const model = await selectModel(signal);
-    const data = await google(apiRoot + "/" + encodeURIComponent(model) + ":generateContent", {
+    const streaming = typeof input.onChunk === "function" && !task?.schema;
+    const data = await google(apiRoot + "/" + encodeURIComponent(model) + (streaming ? ":streamGenerateContent?alt=sse" : ":generateContent"), {
+      raw: streaming,
       method: "POST",
       signal,
       body: JSON.stringify({
@@ -24789,6 +24836,7 @@ function createAssistant(env, transport = fetch) {
         }
       })
     });
+    if (streaming) return readStream(data, input.onChunk);
     const candidate = data.candidates?.[0];
     const text = candidate?.content?.parts?.filter((p) => !p.thought && typeof p.text === "string").map((p) => p.text).join("").trim();
     if (!text) fail(422, "Gemini returned no displayable text. Try asking in a different way.");
@@ -24826,7 +24874,7 @@ async function readChat(sql, id, userId) {
 var lease = 1e5;
 var midnightUTC = (now) => Math.floor(now / day) * day;
 var quotaFor = (user, conf) => user.plan === "Pro" ? conf.proLimit : conf.freeLimit;
-async function handleTurn({ db: db2, user, config, ai, body, studio: studio2 = false }) {
+async function handleTurn({ db: db2, user, config, ai, body, studio: studio2 = false, onChunk, signal }) {
   if (studio2 && (!ai.configured || user.guest) && (body.action !== "condense" || body.attachment)) fail(403, "Sign in to a Gemini-enabled workspace for this tool.");
   const kind = studio2 ? "studio" : choice(body.kind, ["chat", "tool"], "task");
   const task = studio2 ? parseStudio(body, config) : kind === "tool" ? parseToolTask(body) : null;
@@ -24900,6 +24948,8 @@ async function handleTurn({ db: db2, user, config, ai, body, studio: studio2 = f
       message,
       engine,
       imageModel: config.imageModel,
+      onChunk,
+      signal,
       prefs: reserved.prefs,
       history: reserved.history
     });
@@ -24957,13 +25007,145 @@ async function handleTurn({ db: db2, user, config, ai, body, studio: studio2 = f
   }
 }
 
+// backend/review.js
+var import_express = __toESM(require_express2(), 1);
+import { randomUUID as randomUUID2 } from "node:crypto";
+
+// shared/review.js
+var MINUTE = 6e4;
+var DAY = 864e5;
+var INTERVALS = [10 * MINUTE, DAY, 3 * DAY, 7 * DAY, 16 * DAY, 35 * DAY];
+var MASTERED_BOX = INTERVALS.length - 1;
+var GRADES = ["again", "good", "easy"];
+function schedule(box, grade, now = Date.now()) {
+  const current = Number.isInteger(box) ? Math.min(Math.max(box, 0), MASTERED_BOX) : 0;
+  const next = grade === "again" ? 0 : Math.min(MASTERED_BOX, current + (grade === "easy" ? 2 : 1));
+  return { box: next, dueAt: now + INTERVALS[next], lapse: grade === "again" };
+}
+
+// backend/review.js
+var MAX_ITEMS = 2e3;
+var MAX_BATCH = 50;
+var COLUMNS = "id,activity,topic,front,back,box,due_at,lapses";
+var num = (value) => Number(value) || 0;
+var shape = (row) => ({
+  id: row.id,
+  activity: row.activity,
+  topic: row.topic,
+  front: row.front,
+  back: row.back,
+  box: num(row.box),
+  dueAt: num(row.due_at),
+  lapses: num(row.lapses)
+});
+async function reviewStats(sql, userId, now) {
+  const row = await sql.one(
+    "SELECT COUNT(*) AS total, COALESCE(SUM(CASE WHEN due_at<=? THEN 1 ELSE 0 END),0) AS due, COALESCE(SUM(CASE WHEN box>=? THEN 1 ELSE 0 END),0) AS mastered, MIN(CASE WHEN due_at>? THEN due_at END) AS next_due FROM review_items WHERE user_id=?",
+    [now, MASTERED_BOX, now, userId]
+  );
+  return {
+    total: num(row.total),
+    due: num(row.due),
+    mastered: num(row.mastered),
+    nextDueAt: row.next_due == null ? null : num(row.next_due)
+  };
+}
+function reviewRouter({ db: db2 }) {
+  const router = import_express.default.Router();
+  const stats = (userId) => db2.read((sql) => reviewStats(sql, userId, Date.now()));
+  router.get("/stats", async (req, res) => res.json(await stats(req.account.id)));
+  router.get("/queue", async (req, res) => {
+    const now = Date.now();
+    res.json(
+      await db2.read(async (sql) => ({
+        items: (await sql.rows(
+          "SELECT " + COLUMNS + " FROM review_items WHERE user_id=? AND due_at<=? ORDER BY due_at,id LIMIT 20",
+          [req.account.id, now]
+        )).map(shape),
+        stats: await reviewStats(sql, req.account.id, now)
+      }))
+    );
+  });
+  router.post("/items", throttle(30, 6e4), async (req, res) => {
+    const topic = field(req.body.topic, "Topic", 100);
+    const list2 = req.body.items;
+    if (!Array.isArray(list2) || !list2.length || list2.length > MAX_BATCH) fail(400, "Send 1-50 review items.");
+    const items = list2.map((item) => ({
+      activity: choice(item?.activity, ["practice", "flash"], "activity"),
+      front: field(item?.front, "Question", 1200),
+      back: field(item?.back, "Answer", 1500)
+    }));
+    const now = Date.now();
+    const added = await db2.write(async (sql) => {
+      await sql.one("SELECT id FROM users WHERE id=?" + sql.lock, [req.account.id]);
+      let total = num((await sql.one("SELECT COUNT(*) AS n FROM review_items WHERE user_id=?", [req.account.id])).n);
+      let added2 = 0;
+      for (const item of items) {
+        const fingerprint = digest(item.activity + "\n" + item.front);
+        const prior = await sql.one("SELECT id FROM review_items WHERE user_id=? AND fingerprint=?" + sql.lock, [
+          req.account.id,
+          fingerprint
+        ]);
+        if (prior) {
+          await sql.run("UPDATE review_items SET back=?,topic=?,box=0,due_at=?,lapses=lapses+1 WHERE id=? AND user_id=?", [
+            item.back,
+            topic,
+            now,
+            prior.id,
+            req.account.id
+          ]);
+          continue;
+        }
+        if (total >= MAX_ITEMS) fail(409, "Your review queue is full. Remove some items first.");
+        await sql.run(
+          "INSERT INTO review_items(id,user_id,activity,topic,front,back,fingerprint,box,due_at,created_at,lapses) VALUES(?,?,?,?,?,?,?,?,?,?,?)",
+          [randomUUID2(), req.account.id, item.activity, topic, item.front, item.back, fingerprint, 0, now, now, 0]
+        );
+        total++;
+        added2++;
+      }
+      return added2;
+    });
+    res.status(201).json({ added, stats: await stats(req.account.id) });
+  });
+  router.post("/:id/grade", throttle(240, 6e4), async (req, res) => {
+    if (!uuidPattern.test(req.params.id)) fail(404, "Review item not found.");
+    const grade = choice(req.body.grade, GRADES, "grade");
+    const now = Date.now();
+    const next = await db2.write(async (sql) => {
+      const row = await sql.one("SELECT id,box FROM review_items WHERE id=? AND user_id=?" + sql.lock, [
+        req.params.id,
+        req.account.id
+      ]);
+      if (!row) fail(404, "Review item not found.");
+      const plan = schedule(num(row.box), grade, now);
+      await sql.run("UPDATE review_items SET box=?,due_at=?,lapses=lapses+?,reviewed_at=? WHERE id=? AND user_id=?", [
+        plan.box,
+        plan.dueAt,
+        plan.lapse ? 1 : 0,
+        now,
+        row.id,
+        req.account.id
+      ]);
+      return plan;
+    });
+    res.json({ box: next.box, dueAt: next.dueAt, stats: await stats(req.account.id) });
+  });
+  router.delete("/:id", async (req, res) => {
+    if (!uuidPattern.test(req.params.id)) fail(404, "Review item not found.");
+    await db2.write((sql) => sql.run("DELETE FROM review_items WHERE id=? AND user_id=?", [req.params.id, req.account.id]));
+    res.json({ ok: true, stats: await stats(req.account.id) });
+  });
+  return router;
+}
+
 // backend/app.js
 function createApp({ db: db2, root, env = process.env, ai, getAssistant, presenterId }) {
   if (!getAssistant) {
     const fixedAssistant = ai || createAssistant(env);
     getAssistant = () => fixedAssistant;
   }
-  const app2 = (0, import_express.default)(), config = {
+  const app2 = (0, import_express2.default)(), config = {
     ...limitConfig(env),
     images: env.ENABLE_IMAGE_GENERATION === "true",
     imageModel: env.GEMINI_IMAGE_MODEL?.trim() || "gemini-nano-banana-2.1",
@@ -24980,7 +25162,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     });
     next();
   });
-  const api = import_express.default.Router();
+  const api = import_express2.default.Router();
   app2.use("/api", api);
   api.use((req, res, next) => {
     res.set("Cache-Control", "no-store");
@@ -25006,7 +25188,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     req.account = accountView(presenterId && row?.id !== presenterId ? null : row, config);
     next();
   });
-  const small = import_express.default.json({ limit: "160kb" });
+  const small = import_express2.default.json({ limit: "160kb" });
   api.use((req, res, next) => req.path === "/studio" ? next() : small(req, res, next));
   async function loginSession(sql, req, id) {
     const token = randomBytes2(32).toString("hex");
@@ -25040,7 +25222,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
   api.post("/session/guest", throttle(60, 10 * 6e4), async (req, res) => {
     if (presenterId) fail(403, "Sign in with the presenter password.");
     if (req.account) return res.json(state(req.account));
-    const id = randomUUID2(), u = { id, name: "Guest", email: null };
+    const id = randomUUID3(), u = { id, name: "Guest", email: null };
     const token = await db2.write(async (sql) => {
       await sql.run("INSERT INTO users(id,name,created_at) VALUES(?,?,?)", [id, u.name, Date.now()]);
       return loginSession(sql, req, id);
@@ -25054,7 +25236,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     if (req.account && !req.account.guest) fail(409, "Sign out before creating another account.");
     const email = emailAddress(req.body.email), name = field(req.body.name, "Name", 80);
     const hash = await hashPassword(req.body.password);
-    const id = req.account?.id || randomUUID2();
+    const id = req.account?.id || randomUUID3();
     const token = await db2.write(async (sql) => {
       if (await sql.one("SELECT id FROM users WHERE email=?", [email]))
         fail(409, "That email is already registered. Sign in to continue.");
@@ -25154,7 +25336,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     });
     res.json({ ok: true });
   });
-  const upload2 = import_express.default.json({ limit: "9mb" });
+  const upload2 = import_express2.default.json({ limit: "9mb" });
   api.post("/studio", throttle(30, 6e4), (req, res, next) => {
     const parse = req.account.guest || !getAssistant().configured ? small : upload2;
     parse(req, res, next);
@@ -25174,7 +25356,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     const name = field(topic, "Activity title", 100);
     await db2.write((sql) => sql.run(
       "INSERT INTO study_results(id,user_id,activity,topic,score,total,created_at) VALUES(?,?,?,?,?,?,?)",
-      [randomUUID2(), req.account.id, activity, name, score, total, Date.now()]
+      [randomUUID3(), req.account.id, activity, name, score, total, Date.now()]
     ));
     res.status(201).json({ ok: true });
   });
@@ -25183,6 +25365,40 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     throttle(90, 6e4),
     async (req, res) => res.json(await handleTurn({ db: db2, config, ai: getAssistant(), user: req.account, body: req.body }))
   );
+  api.post("/turns/stream", throttle(90, 6e4), async (req, res) => {
+    const stop = new AbortController();
+    res.on("close", () => {
+      if (!res.writableFinished) stop.abort();
+    });
+    const send = (event) => {
+      if (res.destroyed || res.writableEnded) return;
+      if (!res.headersSent)
+        res.status(200).set({ "Content-Type": "application/x-ndjson; charset=utf-8", "X-Accel-Buffering": "no" });
+      res.write(JSON.stringify(event) + "\n");
+    };
+    try {
+      const result = await handleTurn({
+        db: db2,
+        config,
+        ai: getAssistant(),
+        user: req.account,
+        body: req.body,
+        signal: stop.signal,
+        onChunk: (text) => send({ type: "delta", text })
+      });
+      send({ type: "done", result });
+    } catch (error) {
+      if (!res.headersSent) throw error;
+      const status = Number(error.status) || 500;
+      send({
+        type: "error",
+        status,
+        error: status === 500 ? "The server could not complete this request. Please try again." : error.message
+      });
+    }
+    res.end();
+  });
+  api.use("/review", reviewRouter({ db: db2 }));
   api.get("/usage", async (req, res) => {
     const start = midnightUTC(Date.now());
     const rows = await db2.read(
@@ -25206,7 +25422,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     );
   });
   api.use((_req, res) => res.status(404).json({ error: "API route not found." }));
-  app2.use(import_express.default.static(join(root, presenterId ? "live" : "dist", "web"), { index: "index.html" }));
+  app2.use(import_express2.default.static(join(root, presenterId ? "live" : "dist", "web"), { index: "index.html" }));
   app2.use((_req, res) => res.status(404).type("text").send("Page not found."));
   app2.use((error, _req, res, _next) => {
     if (error.code === "23505" || error.code === "ER_DUP_ENTRY" || error.code === "ERR_SQLITE_ERROR" && error.message.includes("UNIQUE constraint")) {
@@ -25286,15 +25502,15 @@ function sqliteStore(filename) {
     run: (query, args = []) => connection.prepare(query).run(...args)
   };
   let queue = Promise.resolve();
-  function schedule(fn) {
+  function schedule2(fn) {
     const result = queue.then(fn);
     queue = result.catch(() => {
     });
     return result;
   }
   return {
-    read: (fn) => schedule(() => fn(sql)),
-    write: (fn) => schedule(async () => {
+    read: (fn) => schedule2(() => fn(sql)),
+    write: (fn) => schedule2(async () => {
       connection.exec("BEGIN IMMEDIATE");
       try {
         const result = await fn(sql);
@@ -25306,7 +25522,7 @@ function sqliteStore(filename) {
       }
     }),
     init: (ddl) => connection.exec(ddl),
-    close: () => schedule(() => connection.close())
+    close: () => schedule2(() => connection.close())
   };
 }
 async function mysqlStore(root, env) {
@@ -25393,7 +25609,7 @@ async function presentation(env, transport = fetch) {
         await sql.run("DELETE FROM sessions WHERE user_id=?", [row.id]);
         return row.id;
       }
-      const id = randomUUID3();
+      const id = randomUUID4();
       await sql.run(
         "INSERT INTO users(id,name,email,password_hash,created_at) VALUES(?,?,?,?,?)",
         [id, "Presenter", email, hash, Date.now()]

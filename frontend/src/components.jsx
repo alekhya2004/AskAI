@@ -128,7 +128,7 @@ export function VoiceButton({ onText, disabled, onError }) {
     </button>
   )
 }
-export function Composer({ draft, setDraft, send, busy, onAttach, error, setError, mode, onConnection }) {
+export function Composer({ draft, setDraft, send, busy, onAttach, error, setError, mode, onConnection, onStop, onFile }) {
   const field = useRef(null)
   return (
     <div className="compose-area">
@@ -151,6 +151,21 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
             setDraft(e.target.value)
             setError('')
           }}
+          onPaste={(e) => {
+            const file = e.clipboardData?.files?.[0]
+            if (file && onFile) {
+              e.preventDefault()
+              onFile(file)
+            }
+          }}
+          onDrop={(e) => {
+            const file = e.dataTransfer?.files?.[0]
+            if (file && onFile) {
+              e.preventDefault()
+              onFile(file)
+            }
+          }}
+          onDragOver={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -181,14 +196,26 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
           </div>
           <div className="row">
             <span className="send-hint">Shift + Enter for a new line</span>
-            <button
-              className="send-button"
-              aria-label="Send message"
-              title="Send message"
-              disabled={busy || !draft.trim()}
-            >
-              <ArrowUp size={20} />
-            </button>
+            {busy && onStop ? (
+              <button
+                type="button"
+                className="send-button stop-button"
+                aria-label="Stop generating"
+                title="Stop generating"
+                onClick={onStop}
+              >
+                <Square size={15} />
+              </button>
+            ) : (
+              <button
+                className="send-button"
+                aria-label="Send message"
+                title="Send message"
+                disabled={busy || !draft.trim()}
+              >
+                <ArrowUp size={20} />
+              </button>
+            )}
           </div>
         </div>
       </form>
@@ -209,14 +236,14 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
     </div>
   )
 }
-export function Thread({ messages, pending, name, localPreview }) {
+export function Thread({ messages, pending, name, localPreview, streaming = '' }) {
   const bottom = useRef(null)
   const [copied, setCopied] = useState(null),
     [speaking, setSpeaking] = useState(null),
     [error, setError] = useState('')
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length, pending])
+  }, [messages.length, pending, streaming.length])
   useEffect(() => () => window.speechSynthesis?.cancel(), [])
   async function copy(m) {
     try {
@@ -286,9 +313,22 @@ export function Thread({ messages, pending, name, localPreview }) {
             </div>
             <div className="user-text">{pending}</div>
           </article>
-          <p className="thinking" role="status">
-            Preparing your answer…
-          </p>
+          {streaming ? (
+            <article className="message assistant streaming">
+              <div className="message-by">
+                <Mark />
+                <b>AskAI</b>
+                <small>Gemini</small>
+              </div>
+              <div className="prose">
+                <Markdown skipHtml>{streaming}</Markdown>
+              </div>
+            </article>
+          ) : (
+            <p className="thinking" role="status">
+              Preparing your answer…
+            </p>
+          )}
         </>
       )}
       {error && (

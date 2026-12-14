@@ -2,9 +2,9 @@
 
 ## Update the existing Singapore service
 
-1. Extract AskAI-Code-Preview-Update.zip. It contains the changes for alekhya2004/AskAI from revision ef2bc59. If your copy has newer edits, compare them before merging. Keep a copy of anything you need from the current workspace since redeployment can reset the default SQLite database.
+1. Extract AskAI-Team-Update.zip. It contains the changes for alekhya2004/AskAI from revision d550c49. If your copy has newer edits, compare them before merging. Keep a copy of anything you need from the current workspace since redeployment can reset the default SQLite database.
 2. Open [Upload files](https://github.com/alekhya2004/AskAI/upload/main) while signed in to the correct account. Drag the extracted contents together into the repository root. Include the folders with their inner structure intact. Do not upload the ZIP itself, an enclosing folder, passwords, API keys, databases or node_modules.
-3. Confirm the paths include live/server.mjs, live/web/index.html, live/web/assets, frontend/src and shared. Commit to main. The update includes prebuilt files for Render and the local launcher. Old files with different hashes can be left alone because each index references its new assets.
+3. Confirm the paths include live/server.mjs, live/web/index.html, live/web/assets, frontend/src, backend and dist. Commit to main. The update includes prebuilt files for Render and the local launcher. Old files with different hashes can be left alone because each index references its new assets.
 4. In [Render](https://dashboard.render.com/) open your existing Singapore Web Service. Keep the repository root, Node 24, main branch and the same private GEMINI_API_KEY and PRESENTER_PASSWORD. Leave those values in Environment. Do not post them to GitHub. You do not need a new Blueprint.
 5. If necessary, use the following commands in Settings.
 
@@ -18,6 +18,16 @@
 
 6. Check Events for the new commit. If it did not start automatically, use Manual Deploy and Deploy latest commit. When the status reads Live, open [AskAI](https://askai-presentation-sg.onrender.com/) in a private browser window. Sign in with your presenter password. Check for Study studio in the sidebar. Open AI tools and check that it lists 20 entries across Study, Visual, Developer, Professional and General. A green service status confirms startup only. Send a new question and check for a real answer.
 7. If deployment fails, check the first error under Logs. Missing files usually mean the contents were nested inside another folder. Use a previous successful deployment to roll back if needed. Never include credentials in shared screenshots.
+
+## Verify the combined build
+
+1. After signing in with your usual presenter password, look for **Review queue** in the sidebar. Check that **AI tools** has 20 entries.
+2. Ask for a detailed explanation in **AI Chat**. During the response, press **Stop generating**. Edit the retained question and send again.
+3. Paste or drop a short text file into **Study studio**. Open **Document chat**, ask about the source and send a follow-up in the field at the bottom.
+4. Create a quiz. Export a CSV. Miss one question, finish the quiz, then open **Review queue**. Reveal the answer and grade your recall. Quiz and flashcard exports also include Anki, Quizlet and a printable sheet.
+5. Check **Code Generator** using the example below.
+
+The Render service uses the prebuilt files under live/. For future edits, merge the source first and run the local and hosted builds described in the README. Commit both builds together. The old standalone signup form in frontend/src/auth.jsx is unused. Keep using the presenter password on Render.
 
 ## Test the new preview
 

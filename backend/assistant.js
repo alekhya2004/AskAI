@@ -146,6 +146,53 @@ export function modelHistory(history) {
   }
   return entries
 }
+// Reads a Gemini server-sent-events response, forwarding text as it arrives.
+export async function readStream(response, onChunk) {
+  const reader = response.body.getReader()
+  const decoder = new TextDecoder()
+  let buffer = '',
+    text = '',
+    tokens = 0
+  function consume(line) {
+    if (!line.startsWith('data:')) return
+    const payload = line.slice(5).trim()
+    if (!payload || payload === '[DONE]') return
+    let event
+    try {
+      event = JSON.parse(payload)
+    } catch {
+      return
+    }
+    const total = Number(event.usageMetadata?.totalTokenCount)
+    if (total > 0) tokens = Math.floor(total)
+    for (const part of event.candidates?.[0]?.content?.parts || [])
+      if (!part.thought && typeof part.text === 'string' && part.text) {
+        text += part.text
+        onChunk(part.text)
+      }
+  }
+  try {
+    for (;;) {
+      const { done, value } = await reader.read()
+      if (done) break
+      buffer += decoder.decode(value, { stream: true })
+      let at
+      while ((at = buffer.indexOf('\n')) >= 0) {
+        consume(buffer.slice(0, at).replace(/\r$/, ''))
+        buffer = buffer.slice(at + 1)
+      }
+    }
+    buffer += decoder.decode()
+    if (buffer.trim()) consume(buffer.trim())
+  } catch (error) {
+    if (error.name === 'AbortError' || error.name === 'TimeoutError')
+      fail(504, 'Gemini took too long. Retry or shorten your request.')
+    fail(503, 'The Gemini stream was interrupted. Your draft is ready to retry.')
+  }
+  text = text.trim()
+  if (!text) fail(422, 'Gemini returned no displayable text. Try asking in a different way.')
+  return { text, tokens }
+}
 export function createAssistant(env, transport = fetch) {
   const key = env.GEMINI_API_KEY?.trim()
   const configuredModel = (env.GEMINI_MODEL || 'auto').trim()
@@ -182,7 +229,7 @@ export function createAssistant(env, transport = fetch) {
       fail(502, 'Google rejected the request (HTTP 400). Check the selected model supports this tool. For files, retry with a smaller, unlocked document or image.')
     }
     if (!response.ok) fail(503, 'Gemini is temporarily unavailable (HTTP ' + response.status + '). Your draft is ready to retry.')
-    return response.json()
+    return options.raw ? response : response.json()
   }
   async function discover(signal) {
     const names = []
@@ -242,9 +289,13 @@ export function createAssistant(env, transport = fetch) {
     ].join('\n')
     const contents = kind === 'chat' || task?.tool.id==='ask' ? modelHistory(history) : []
     contents.push({ role: 'user', parts: [...(task?.file ? [{inlineData:task.file}] : []), { text: task ? task.content : message }] })
-    const signal = AbortSignal.timeout(45_000)
+    const timeout = AbortSignal.timeout(45_000)
+    const signal = input.signal ? AbortSignal.any([timeout, input.signal]) : timeout
     const model = await selectModel(signal)
-    const data = await google(apiRoot + '/' + encodeURIComponent(model) + ':generateContent', {
+    // Structured tasks need the full reply before validation.
+    const streaming = typeof input.onChunk === 'function' && !task?.schema
+    const data = await google(apiRoot + '/' + encodeURIComponent(model) + (streaming ? ':streamGenerateContent?alt=sse' : ':generateContent'), {
+      raw: streaming,
       method: 'POST',
       signal,
       body: JSON.stringify({
@@ -254,6 +305,7 @@ export function createAssistant(env, transport = fetch) {
           ...(task?.schema ? {responseMimeType:'application/json',responseSchema:task.schema} : {}) },
       }),
     })
+    if (streaming) return readStream(data, input.onChunk)
     const candidate = data.candidates?.[0]
     const text = candidate?.content?.parts
       ?.filter((p) => !p.thought && typeof p.text === 'string')

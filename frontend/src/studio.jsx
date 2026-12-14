@@ -5,6 +5,8 @@ import {studyModes,studio,settings,maxSource,maxFileBytes,binaryTypes} from '../
 import {Dashboard,Quiz,Cards,Viva,MindMap} from './activities.jsx'
 import {api} from './api.js'
 import {readDocument} from './pages.jsx'
+import {ExportBar} from './exportbar.jsx'
+import {clip} from './exporters.js'
 
 const imageTypes=binaryTypes.slice(1).join(',')
 const dataURL=file=>'data:'+file.mimeType+';base64,'+file.data
@@ -74,7 +76,8 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
     try{
       const data=await run({action:id,text,attachment,filename,prompt,options,confirm,conversationId:id==='ask'?result?.chat.id:undefined})
       change({result:data,round:{},confirm:false,...(id==='ask'?{prompt:''}:{})})
-      requestAnimationFrame(()=>output.current?.scrollIntoView({block:'start'}))
+      requestAnimationFrame(()=>(id==='ask'&&document.getElementById('sl-latest')||output.current)?.scrollIntoView({block:'start'}))
+      if(id==='ask')setTimeout(()=>{const box=document.getElementById('sl-prompt');if(box){box.style.height='auto';box.focus({preventScroll:true})}},100)
     }catch(err){fail(err.message)}
   }
   async function grade(question,answer){
@@ -89,12 +92,35 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
     const topic=(filename||text.trim()||name).replace(/\s+/g,' ').slice(0,100)
     try{await api('/study','POST',{activity:id,score,total,topic})}
     catch(e){fail('Your score could not be saved. '+e.message)}
+    // Missed quiz questions and flashcards go into the spaced-repetition review queue.
+    const review=(extra.review||(extra.missed||[]).map(c=>({activity:'flash',front:clip(c.front,1200),back:clip(c.back,1500)}))).slice(0,50)
+    if(review.length)try{
+      await api('/review/items','POST',{topic,items:review})
+      patch({...round,...extra,done:true,score,total,queued:review.length})
+      window.dispatchEvent(new Event('askai:review'))
+    }catch(e){fail('Missed items could not be added to your review queue. '+e.message)}
   }
   const demoSummary=id==='condense' && session.mode==='demo' && !attachment
   const ready=!(demoSummary && options.format==='Plain language')&&(draw||id==='translate'||id==='ask'?prompt.trim():true)&&
     (draw||text.trim()||attachment)&&(!draw||(session.images&&confirm))&&(demoSummary||session.mode==='gemini')
   const studyFile=attachment?.mimeType.startsWith('image/')
-  return <section className="page-width tool-page sl-page">
+  // In the document chat, Enter sends and Shift+Enter adds a new line, like any chat app.
+  const chatKey=e=>{
+    if(id==='ask'&&e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){
+      e.preventDefault()
+      e.currentTarget.form.requestSubmit()
+    }
+  }
+  const grow=el=>{el.style.height='auto';el.style.height=Math.min(el.scrollHeight,160)+'px'}
+  const chatting=id==='ask'&&result
+  // Ctrl+V or drag-and-drop of a file anywhere on the page works like the Upload button.
+  const takeFile=e=>{
+    const file=(e.clipboardData||e.dataTransfer)?.files?.[0]
+    if(!file)return
+    e.preventDefault()
+    if(!blocked)pick(file)
+  }
+  return <section className="page-width tool-page sl-page" onPaste={takeFile} onDrop={takeFile} onDragOver={e=>e.preventDefault()}>
     <div className="sl-row no-print">
       <button className="back-link" disabled={blocked} onClick={()=>open('tools')}><ArrowLeft size={15}/> All tools</button>
       {study&&<button className="soft-button" disabled={blocked} onClick={()=>open('progress')}><ChartColumn size={16}/> Dashboard</button>}
@@ -106,7 +132,7 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
       {study&&<nav className="sl-tabs no-print" aria-label="Use the same source">
         {studyModes.map((k,i)=><button disabled={blocked} key={k} aria-current={id===k?'page':undefined} onClick={()=>open(k)}>{tabs[i]}</button>)}
       </nav>}
-      <form className="panel form no-print" onSubmit={submit}>
+      <form id="sl-form" className="panel form no-print" onSubmit={submit}>
           <div className="sl-row">
             <label htmlFor={visual?'sl-file':'sl-text'}>{visual?draw?'Reference image (optional)':'Image':study?'Shared study material':id==='convert'?'Source code':id==='resume'?'Resume':id==='sql'?'Query requirements':'Original text'}</label>
             <input hidden type="file" id="sl-file" disabled={blocked} ref={input} accept={visual?imageTypes:'.txt,.md,.markdown,'+binaryTypes.join(',')} onChange={e=>{pick(e.target.files[0]);e.target.value=''}}/>
@@ -116,8 +142,10 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
             <button type="button" disabled={blocked} aria-label="Remove file" onClick={()=>source({})}><X size={18}/></button></div>}
           {!visual&&!attachment&&<textarea id="sl-text" rows={id==='convert'?7:4} className={id==='convert'?'code-input':''} maxLength={maxSource} placeholder={samples[id]||'Enter a topic, paste notes or upload a file.'} disabled={blocked} value={text} onChange={e=>source({text:e.target.value})}/>}
           <small className="sl-hint">{visual?'PNG, JPG or WebP up to 6 MB.':'PDF or image up to 6 MB. TXT or MD up to 24,000 characters.'} {study&&'Changing the source clears active study rounds.'}</small>
-        {hints[id]&&<><label htmlFor="sl-prompt">{hints[id][0]}</label>
-          <textarea id="sl-prompt" rows={draw?4:2} maxLength={4000} placeholder={hints[id][1]} value={prompt} disabled={blocked} onChange={e=>change({prompt:e.target.value})}/></>}
+        {hints[id]&&!chatting&&<><label htmlFor="sl-prompt">{hints[id][0]}</label>
+          <textarea id="sl-prompt" rows={draw?4:2} maxLength={4000} placeholder={hints[id][1]} value={prompt} disabled={blocked} onChange={e=>change({prompt:e.target.value})}
+            onKeyDown={chatKey}/>
+          {id==='ask'&&<small className="sl-hint">Press Enter to send, Shift+Enter for a new line.</small>}</>}
         {settings[id]&&<div className="sl-choices">{Object.entries(settings[id]).map(([k,values])=><label key={k}>
           {k==='count'?(id==='flash'?'Cards':'Questions'):k==='ratio'?'Aspect ratio':k==='language'?'Convert to':k[0].toUpperCase()+k.slice(1)}
           <select value={options[k]||values[0]} disabled={blocked} onChange={e=>change({options:{...options,[k]:e.target.value}})}>
@@ -127,7 +155,7 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
         {demoSummary?<div className="sl-notice">Local demo extracts key sentences from text. Plain language, PDFs and images need a Gemini connection.</div>:session.mode!=='gemini'&&<div className="sl-notice">This tool needs a signed-in Gemini session. <button type="button" onClick={()=>session.connected?signIn():open('settings','Connection')}>{session.connected?'Sign in':'Connect Gemini'}</button></div>}
         {!demoSummary&&<small className="sl-hint">Submitting sends your input to Gemini. Text and file names appear in chat history. The app keeps PDF and image uploads in this tab for reuse. Use sample data.</small>}
         <div className="sl-row">
-          <button className="primary" disabled={blocked||!ready}>{busy?'Working...':draw&&result?'Regenerate':actions[id]} <ArrowRight size={16}/></button>
+          {!chatting&&<button className="primary" disabled={blocked||!ready}>{busy?'Working...':draw&&result?'Regenerate':actions[id]} <ArrowRight size={16}/></button>}
           {id==='ask'&&result&&<button type="button" className="soft-button" disabled={blocked} onClick={()=>change({result:null})}><RotateCcw size={14}/> New discussion</button>}
           {id==='analyze'&&attachment&&<button type="button" className="soft-button" disabled={blocked} onClick={()=>{setLab(old=>withSource(old,'study',{attachment,name:filename}));open('ask')}}>Use in study studio</button>}
         </div>
@@ -141,14 +169,22 @@ export function Studio({id,lab,setLab,open,session,busy,run,signIn}){
             {id!=='viva'&&<button className="soft-button" onClick={async()=>{try{await navigator.clipboard.writeText(content.text);copy(true)}catch{fail('Clipboard unavailable. Select the text to copy.')}}}><Copy size={15}/>{copied?'Copied':'Copy'}</button>}
             <button className="soft-button" onClick={()=>window.print()}><Printer size={15}/> Save PDF</button></div>}
         </div>
+        {content.activity&&(id==='practice'||id==='flash')&&<ExportBar kind={id} data={content.activity} topic={(filename||text.trim()||name).replace(/\s+/g,' ').slice(0,100)}/>}
         {Activity?<Activity data={content.activity} {...{round,patch,finish,grade,open,busy,fail}}/>:
           content.image?<><img className="sl-image" alt="Generated result" src={dataURL(content.image)}/><p className="sl-hint">Download before leaving. Generated images are excluded from history.</p></>:
-          id==='ask'?<>{result.messages.filter(m=>m.speaker==='assistant').reverse().map((m,i,arr)=><section className="sl-review" key={i}>
-            <b>{result.messages[(arr.length-i-1)*2].content.split('\n\nSource material')[0].replace(/^Attachment: .+?\n\n/,'')}</b>
-            <OutputText text={m.content}/></section>)}
-            <button className="soft-button no-print" onClick={()=>document.getElementById('sl-prompt').focus()}>Ask a follow-up</button></>:
+          id==='ask'?<>{result.messages.filter(m=>m.speaker==='assistant').map((m,i,arr)=><section className="sl-review" key={i} id={i===arr.length-1?'sl-latest':undefined}>
+            <b>{result.messages[i*2].content.split('\n\nSource material')[0].replace(/^Attachment: .+?\n\n/,'')}</b>
+            <OutputText text={m.content}/></section>)}</>:
           <OutputText text={content.text}/>}
       </article>}
+      {chatting&&<div className="sl-chatbar no-print">
+        <div className="sl-chatbar-row">
+          <textarea id="sl-prompt" form="sl-form" rows={1} maxLength={4000} aria-label="Your follow-up question" placeholder="Ask a follow-up..." value={prompt} disabled={blocked}
+            onChange={e=>{change({prompt:e.target.value});grow(e.target)}} onKeyDown={chatKey}/>
+          <button type="submit" form="sl-form" className="primary" aria-label="Send" disabled={blocked||!ready}><ArrowRight size={18}/></button>
+        </div>
+        <small className="sl-hint">Enter to send, Shift+Enter for a new line.</small>
+      </div>}
     </>}
   </section>
 }

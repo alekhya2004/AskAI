@@ -21,6 +21,7 @@ import {
 } from './common.js'
 import { createAssistant } from './assistant.js'
 import { handleTurn, midnightUTC, ownedChat, quotaFor, readChat } from './turns.js'
+import { reviewRouter } from './review.js'
 
 export function createApp({ db, root, env = process.env, ai, getAssistant, presenterId }) {
   if (!getAssistant) {
@@ -251,6 +252,41 @@ export function createApp({ db, root, env = process.env, ai, getAssistant, prese
   api.post('/turns', throttle(90, 60_000), async (req, res) =>
     res.json(await handleTurn({ db, config, ai: getAssistant(), user: req.account, body: req.body }))
   )
+  // Streams the answer as newline-delimited JSON. Closing the connection stops Gemini and releases the request.
+  api.post('/turns/stream', throttle(90, 60_000), async (req, res) => {
+    const stop = new AbortController()
+    res.on('close', () => {
+      if (!res.writableFinished) stop.abort()
+    })
+    const send = (event) => {
+      if (res.destroyed || res.writableEnded) return
+      if (!res.headersSent)
+        res.status(200).set({ 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' })
+      res.write(JSON.stringify(event) + '\n')
+    }
+    try {
+      const result = await handleTurn({
+        db,
+        config,
+        ai: getAssistant(),
+        user: req.account,
+        body: req.body,
+        signal: stop.signal,
+        onChunk: (text) => send({ type: 'delta', text }),
+      })
+      send({ type: 'done', result })
+    } catch (error) {
+      if (!res.headersSent) throw error
+      const status = Number(error.status) || 500
+      send({
+        type: 'error',
+        status,
+        error: status === 500 ? 'The server could not complete this request. Please try again.' : error.message,
+      })
+    }
+    res.end()
+  })
+  api.use('/review', reviewRouter({ db }))
   api.get('/usage', async (req, res) => {
     const start = midnightUTC(Date.now())
     const rows = await db.read((sql) =>
