@@ -1,4 +1,14 @@
-import React, { useCallback, useEffect, useRef, useState } from 'react'
+import AuthPage, { getStoredUser, logoutUser } from "./auth.jsx";
+const [user, setUser] = useState(() => getStoredUser());
+
+const handleLogout = () => {
+  logoutUser();
+  setUser(null);
+};
+
+if (!user) {
+  return <AuthPage onAuthSuccess={setUser} />;
+}
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDownToLine,
