@@ -32,20 +32,19 @@ export function parseStudio(body,config) {
   const text=field(body.text??'','Source',maxSource,0)
   const prompt=field(body.prompt??'','Instructions',4000,0)
   const file=upload(body.attachment)
-  const filename=file?field(body.attachment.name,'File name',200):''
+  const filename=file?field(body.attachment.name,'File name',200):field(body.filename??'','File name',160,0)
   const option={}
   for(const [k,items] of Object.entries(settings[id]||{}))
     option[k]=choice(body.options?.[k]??items[0],items,k)
   const {count,difficulty,language,dialect,style,ratio,format,tone}=option
-  if(!file&&!text&&['ask','resume'].includes(id))fail(400,'Attach a file or paste your source first.')
+  if(!file&&!text&&['ask','resume','condense'].includes(id))fail(400,'Attach a file or paste your source first.')
   if(!file&&!text&&!prompt)fail(400,'Enter a topic or attach a source.')
   if(id==='analyze'&&!file)fail(400,'Upload an image first.')
   if(['draw','analyze'].includes(id)&&file?.mimeType==='application/pdf')fail(400,'Choose a PNG, JPEG or WebP image.')
-  if(['draw','web','translate','feedback'].includes(id)&&!prompt)fail(400,'Add instructions first.')
+  if(['draw','translate','feedback'].includes(id)&&!prompt)fail(400,'Add instructions first.')
   if(id==='translate'&&!text&&!file)fail(400,'Add text to translate.')
   if(id==='draw'&&!config.images)fail(403,'Image generation is off. Enable it on the server after checking billing.')
-  if(['draw','web'].includes(id)&&body.confirm!==true)fail(400,'Confirm the possible provider charge first.')
-  if(id==='web'&&(file||text))fail(400,'Web search accepts only the search question.')
+  if(id==='draw'&&body.confirm!==true)fail(400,'Confirm the possible provider charge first.')
   const instructions={
     ask:'Answer the question about the source. Cite PDF page numbers or quote short supporting passages when possible. Say when information is missing.',
     condense:({Overview:'Summarize in at most 100 words.','Five key points':'Give five clear bullets or fewer if needed.','Plain language':'Explain in simple terms for a beginner.','Study notes':'Make study notes with key ideas and two recall questions with answers.'})[format],
@@ -61,12 +60,12 @@ export function parseStudio(body,config) {
     sql:'Write a '+dialect+' query from the requirements. Use provided schema or mark assumptions. Prefer a read-only query. Use parameters for user input. Explain it and include a test case. Do not execute SQL.',
     analyze:'Study the image to answer the question. Explain visible evidence and flag unreadable text or uncertain observations.',
     draw:'Create one '+style+' image. Edit the input image if supplied. Follow the visual brief.',
-    web:'Use Google Search to check this question. Give an accurate dated answer based on the sources. Separate facts from uncertainty. Do not invent citations or append URLs.',
+
   }
   const name=studio[id]?.[0]||'Viva feedback'
   const message=prompt||filename||text
   const content=[filename&&'Attachment: '+filename,prompt,text&&'Source material\n'+text].filter(Boolean).join('\n\n')
-  return {tool:{id,name},message,content,options:option,instruction:instructions[id],schema:schemas[id],file,
+  return {tool:{id,name},message,content,source:text,options:option,instruction:instructions[id],schema:schemas[id],file,
     hash:digest(content+(file?digest(file.data):'')),studio:true}
 }
 
@@ -100,16 +99,6 @@ export function decodeActivity(task,raw) {
     text='## '+v.topic+'\n\n'+v.branches.map(b=>'### '+b.title+'\n\n'+b.ideas.map(x=>'- '+x).join('\n')).join('\n\n')
   }
   return {activity:v,text}
-}
-export function searchInfo(candidate){
-  const metadata=candidate.groundingMetadata
-  const links=[]
-  for(const {web} of metadata?.groundingChunks||[]){
-    if(!web?.uri||!URL.canParse(web.uri)||new URL(web.uri).protocol!=='https:'||links.some(x=>x.url===web.uri))continue
-    links.push({url:web.uri,title:web.title||new URL(web.uri).hostname})
-  }
-  if(!links.length)fail(502,'Google returned no verified sources. Try a more specific search question.')
-  return {links,suggestions:metadata.searchEntryPoint?.renderedContent||''}
 }
 export async function generateImage(task,google,model){
   const input=[{type:'text',text:task.instruction+'\n'+task.content}]

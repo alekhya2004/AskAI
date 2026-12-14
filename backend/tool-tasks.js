@@ -2,16 +2,6 @@ import { choice, fail, field } from './common.js'
 import { findTool, toolDraft } from '../shared/tools.js'
 
 const recipes = {
-  'quiz-generator': {
-    instruction: 'Create exactly the requested number of multiple-choice questions at the selected difficulty. If the user provides notes, ground the questions in them. If the input is a topic, use established facts about it. Give each question four distinct options A through D and exactly one correct answer. Put the numbered answer key after all the questions with a one-sentence explanation for each.',
-    answer: [
-      '### Questions',
-      '**1. Which input is ready for binary search?**\n- A. Any unsorted array\n- B. A sorted array\n- C. Only an array of one item\n- D. Only arrays with an even number of items',
-      '**2. The target is 14 and the middle value is 11 in an ascending array. Where do you look next?**\n- A. At every index from the beginning\n- B. Only at 11 again\n- C. In the half to the right of 11\n- D. In the half to the left of 11',
-      '**3. What is the worst-case time complexity for binary search on an array of n items?**\n- A. O(log n)\n- B. O(n)\n- C. O(n²)\n- D. O(1)',
-      '### Answer key\n1. **B.** The ordering tells us which half can still contain the target.\n2. **C.** In ascending order, values to the left of 11 cannot equal 14.\n3. **A.** Each comparison roughly halves the remaining search space.',
-    ].join('\n\n'),
-  },
   'code-generator': {
     instruction: 'Implement the requested behaviour in the selected output language. State any essential assumption briefly. Give a complete, readable implementation in a language-labelled Markdown code block, then a small usage example with its expected output. Handle relevant edge cases.',
     answer: [

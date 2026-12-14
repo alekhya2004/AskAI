@@ -3,21 +3,6 @@ const inputLanguage = { key: 'language', label: 'Code language', choices: ['Auto
 
 export const tools = [
   {
-    id: 'quiz-generator',
-    name: 'Quiz Generator',
-    category: 'Student',
-    description: 'Turn a topic or your notes into multiple-choice questions with an answer key.',
-    action: 'Generate quiz',
-    label: 'Topic or study notes',
-    placeholder: 'Paste your lecture notes or enter a topic you want to practise.',
-    maxLength: 24000,
-    fields: [
-      { key: 'count', label: 'Number of questions', choices: ['3', '5', '10'] },
-      { key: 'difficulty', label: 'Difficulty', choices: ['Beginner', 'Intermediate', 'Advanced'] },
-    ],
-    example: 'Binary search works on a sorted array. Compare the target with the middle value, then discard the half that cannot contain it. Each comparison roughly halves the remaining search space, giving O(log n) time.',
-  },
-  {
     id: 'code-generator',
     name: 'Code Generator',
     category: 'Developer',

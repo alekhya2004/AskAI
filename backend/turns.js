@@ -1,6 +1,6 @@
 import { parseStudio } from './studio.js'
 import { randomUUID } from 'node:crypto'
-import { fail, field, choice, formats, defaults, digest, day, uuidPattern } from './common.js'
+import { fail, field, choice, defaults, digest, day, uuidPattern } from './common.js'
 import { parseToolTask } from './tool-tasks.js'
 
 export async function ownedChat(sql, id, userId, lock = false) {
@@ -24,22 +24,16 @@ const lease = 100_000
 export const midnightUTC = (now) => Math.floor(now / day) * day
 export const quotaFor = (user, conf) => (user.plan === 'Pro' ? conf.proLimit : conf.freeLimit)
 
-export async function handleTurn({ db, user, config, ai, body, studio = false, onChunk, signal }) {
-  if(studio && (!ai.configured || user.guest)) fail(403,'Sign in to a Gemini-enabled workspace for this tool.')
-  const kind = studio ? 'studio' : choice(body.kind, ['chat', 'summary', 'tool'], 'task')
+export async function handleTurn({ db, user, config, ai, body, studio = false }) {
+  if(studio && (!ai.configured || user.guest) && (body.action!=='condense' || body.attachment)) fail(403,'Sign in to a Gemini-enabled workspace for this tool.')
+  const kind = studio ? 'studio' : choice(body.kind, ['chat', 'tool'], 'task')
   const task = studio ? parseStudio(body,config) : kind === 'tool' ? parseToolTask(body) : null
-  const message = task ? task.message : field(
-    body.message,
-    kind === 'summary' ? 'Source text' : 'Message',
-    kind === 'summary' ? 24000 : 6000
-  )
-  const format = kind === 'summary' ? choice(body.format, formats, 'summary format') : ''
-  const filename = kind === 'summary' && body.filename ? field(body.filename, 'Filename', 160) : ''
+  const message = task ? task.message : field(body.message, 'Message', 6000)
   const existingId = body.conversationId || null
   if (existingId && !uuidPattern.test(existingId)) fail(400, 'Invalid conversation ID.')
   const requestId = body.requestId
   if (typeof requestId !== 'string' || !uuidPattern.test(requestId)) fail(400, 'Invalid request ID.')
-  const parts = [kind, message, format, filename, existingId]
+  const parts = [kind, message, existingId]
   if (task) parts.push(task.tool.id, task.options)
   if (studio) {
     if(existingId && task.tool.id!=='ask')fail(400,'Use document chat for follow-ups.')
@@ -106,12 +100,9 @@ export async function handleTurn({ db, user, config, ai, body, studio = false, o
     const answer = await ai.reply({
       kind,
       task,
-      format,
       message,
       engine,
       imageModel: config.imageModel,
-      onChunk,
-      signal,
       prefs: reserved.prefs,
       history: reserved.history,
     })
@@ -127,8 +118,7 @@ export async function handleTurn({ db, user, config, ai, body, studio = false, o
         timestamp = Date.now()
       if (existingId) await ownedChat(sql, id, user.id, true)
       else {
-        const label = kind === 'summary' ? filename || 'Summary · ' + message : message
-        const flat = (task ? task.tool.name + ' · ' + message : label).replace(/\s+/g, ' ').trim()
+        const flat = (task ? task.tool.name + ' · ' + message : message).replace(/\s+/g, ' ').trim()
         const title = flat.length > 55 ? flat.slice(0, 54).trimEnd() + '…' : flat
         await sql.run('INSERT INTO conversations(id,user_id,title,created_at,updated_at) VALUES(?,?,?,?,?)', [
           id,
@@ -142,11 +132,9 @@ export async function handleTurn({ db, user, config, ai, body, studio = false, o
         'SELECT COALESCE(MAX(seq_no),0) AS last_seq FROM messages WHERE conversation_id=?',
         [id]
       )
-      const display =
-        kind === 'summary' ? format + (filename ? ' · ' + filename : '') + '\n\n' + message : message
       const insert =
         'INSERT INTO messages(conversation_id,seq_no,speaker,content,engine,created_at) VALUES(?,?,?,?,?,?)'
-      await sql.run(insert, [id, Number(last_seq) + 1, 'user', task ? task.content : display, engine, timestamp])
+      await sql.run(insert, [id, Number(last_seq) + 1, 'user', task ? task.content : message, engine, timestamp])
       await sql.run(insert, [id, Number(last_seq) + 2, 'assistant', answer.text, engine, timestamp])
       await sql.run('UPDATE conversations SET updated_at=? WHERE id=? AND user_id=?', [
         timestamp,
@@ -159,7 +147,7 @@ export async function handleTurn({ db, user, config, ai, body, studio = false, o
       )
       const result=await readChat(sql, id, user.id)
       if(studio) {
-        result.studio={text:answer.text,activity:answer.activity,links:answer.links,suggestions:answer.suggestions,image:answer.image}
+        result.studio={text:answer.text,activity:answer.activity,image:answer.image}
       }
       return result
     })

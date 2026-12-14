@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react'
-import { ArrowRight, Check, Eye, EyeOff, FileText, KeyRound, Search, SlidersHorizontal, Upload, X } from 'lucide-react'
+import { ArrowRight, Check, Eye, EyeOff, KeyRound, Search, SlidersHorizontal, X } from 'lucide-react'
 import { api } from './api.js'
 import { Dialog } from './components.jsx'
 
@@ -168,105 +168,6 @@ export async function readDocument(file) {
   if (!content.trim() || content.trim().length > 24000)
     throw Error('Choose a document with 1–24,000 characters.')
   return { text: content.trim(), name: file.name.slice(0, 160) }
-}
-export function Summariser({
-  study,
-  source,
-  setSource,
-  format,
-  setFormat,
-  mode,
-  onPick,
-  run,
-  busy,
-  error,
-  setError,
-  onFile,
-}) {
-  // Ctrl+V or drag-and-drop of a file works like the upload button.
-  const takeFile = (e) => {
-    const file = (e.clipboardData || e.dataTransfer)?.files?.[0]
-    if (!file) return
-    e.preventDefault()
-    if (!busy) onFile?.(file)
-  }
-  return (
-    <section className="page-width tool-page" onPaste={takeFile} onDrop={takeFile} onDragOver={(e) => e.preventDefault()}>
-      <div className="page-symbol">
-        <FileText size={25} />
-      </div>
-      <h1>
-        Text <em>summariser</em>
-      </h1>
-      <p className="page-lead">Turn a passage or document into a summary you can revisit in your chats.</p>
-      {source.text.trim()&&<button type="button" className="soft-button" disabled={busy} onClick={study}>Use in study studio</button>}
-      <form
-        className="panel form"
-        onSubmit={(e) => {
-          e.preventDefault()
-          run()
-        }}
-      >
-        <div className="panel-header">
-          <label htmlFor="source">Source text</label>
-          <button type="button" className="soft-button" disabled={busy} onClick={onPick}>
-            <Upload size={15} />
-            Upload text, PDF or image
-          </button>
-        </div>
-        {source.name && (
-          <div className="file-chip">
-            <FileText size={14} />
-            {source.name}
-            <button
-              type="button"
-              aria-label="Remove document"
-              disabled={busy}
-              onClick={() => setSource({ text: '', name: '' })}
-            >
-              <X size={14} />
-            </button>
-          </div>
-        )}
-        <textarea
-          id="source"
-          required
-          maxLength={24000}
-          rows={9}
-          disabled={busy}
-          placeholder="Paste lecture notes, an article, or a paragraph here…"
-          value={source.text}
-          onChange={(e) => {
-            setSource({ text: e.target.value, name: '' })
-            setError('')
-          }}
-        />
-        <div className="source-count">{source.text.length.toLocaleString()} / 24,000 characters</div>
-        <label htmlFor="format">Summary format</label>
-        <select id="format" disabled={busy} value={format} onChange={(e) => setFormat(e.target.value)}>
-          {['Overview', 'Five key points', 'Plain language', 'Study notes'].map((f) => (
-            <option key={f} disabled={f === 'Plain language' && mode === 'demo'}>
-              {f}
-            </option>
-          ))}
-        </select>
-        <p className="field-help">
-          {mode === 'demo'
-            ? 'The local demo selects important sentences from your text. Connect Gemini for rewriting in plain language.'
-            : 'Gemini receives this text when you generate the summary.'}
-        </p>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <button className="primary fit" disabled={busy || !source.text.trim()}>
-          {busy ? 'Summarising…' : 'Generate summary'}
-          <ArrowRight size={16} />
-        </button>
-      </form>
-    </section>
-  )
 }
 export function Settings({ session, initialTab = 'Preferences', authenticate }) {
   const [tab, setTab] = useState(initialTab),

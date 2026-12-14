@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
+import { SandboxDrawer, useCodeSandbox } from './CodeSandbox.jsx'
 import { ArrowUp, AudioLines, Check, Copy, Mic, Paperclip, Square, Volume2, X } from 'lucide-react'
 
 export function Mark({ hero = false }) {
@@ -126,7 +127,7 @@ export function VoiceButton({ onText, disabled, onError }) {
     </button>
   )
 }
-export function Composer({ draft, setDraft, send, busy, onAttach, error, setError, mode, onConnection, onStop, onFile }) {
+export function Composer({ draft, setDraft, send, busy, onAttach, error, setError, mode, onConnection }) {
   const field = useRef(null)
   return (
     <div className="compose-area">
@@ -149,21 +150,6 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
             setDraft(e.target.value)
             setError('')
           }}
-          onPaste={(e) => {
-            const file = e.clipboardData?.files?.[0]
-            if (file && onFile) {
-              e.preventDefault()
-              onFile(file)
-            }
-          }}
-          onDrop={(e) => {
-            const file = e.dataTransfer?.files?.[0]
-            if (file && onFile) {
-              e.preventDefault()
-              onFile(file)
-            }
-          }}
-          onDragOver={(e) => e.preventDefault()}
           onKeyDown={(e) => {
             if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
               e.preventDefault()
@@ -194,26 +180,14 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
           </div>
           <div className="row">
             <span className="send-hint">Shift + Enter for a new line</span>
-            {busy && onStop ? (
-              <button
-                type="button"
-                className="send-button stop-button"
-                aria-label="Stop generating"
-                title="Stop generating"
-                onClick={onStop}
-              >
-                <Square size={15} />
-              </button>
-            ) : (
-              <button
-                className="send-button"
-                aria-label="Send message"
-                title="Send message"
-                disabled={busy || !draft.trim()}
-              >
-                <ArrowUp size={20} />
-              </button>
-            )}
+            <button
+              className="send-button"
+              aria-label="Send message"
+              title="Send message"
+              disabled={busy || !draft.trim()}
+            >
+              <ArrowUp size={20} />
+            </button>
           </div>
         </div>
       </form>
@@ -234,14 +208,15 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
     </div>
   )
 }
-export function Thread({ messages, pending, name, streaming = '' }) {
+export function Thread({ messages, pending, name, localPreview }) {
+  const sandbox = useCodeSandbox()
   const bottom = useRef(null)
   const [copied, setCopied] = useState(null),
     [speaking, setSpeaking] = useState(null),
     [error, setError] = useState('')
   useEffect(() => {
     bottom.current?.scrollIntoView({ block: 'end' })
-  }, [messages.length, pending, streaming.length])
+  }, [messages.length, pending])
   useEffect(() => () => window.speechSynthesis?.cancel(), [])
   async function copy(m) {
     try {
@@ -283,7 +258,7 @@ export function Thread({ messages, pending, name, streaming = '' }) {
           ) : (
             <>
               <div className="prose">
-                <Markdown skipHtml>{m.content}</Markdown>
+                <Markdown skipHtml components={localPreview ? sandbox.markdownComponents : undefined}>{m.content}</Markdown>
               </div>
               <div className="message-tools">
                 <button onClick={() => copy(m)} title="Copy reply" aria-label="Copy reply">
@@ -310,22 +285,9 @@ export function Thread({ messages, pending, name, streaming = '' }) {
             </div>
             <div className="user-text">{pending}</div>
           </article>
-          {streaming ? (
-            <article className="message assistant streaming">
-              <div className="message-by">
-                <Mark />
-                <b>AskAI</b>
-                <small>Gemini</small>
-              </div>
-              <div className="prose">
-                <Markdown skipHtml>{streaming}</Markdown>
-              </div>
-            </article>
-          ) : (
-            <p className="thinking" role="status">
-              Preparing your answer…
-            </p>
-          )}
+          <p className="thinking" role="status">
+            Preparing your answer…
+          </p>
         </>
       )}
       {error && (
@@ -333,6 +295,7 @@ export function Thread({ messages, pending, name, streaming = '' }) {
           {error}
         </p>
       )}
+      {localPreview && <SandboxDrawer preview={sandbox.preview} onClose={sandbox.closePreview} />}
       <div ref={bottom} />
     </div>
   )

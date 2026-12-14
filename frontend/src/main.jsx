@@ -11,8 +11,6 @@ import {
   ChevronRight,
   CircleUserRound,
   Clapperboard,
-  FileText,
-  Layers3,
   LayoutGrid,
   LogOut,
   Menu,
@@ -28,9 +26,9 @@ import {
   Sun,
   Trash2,
 } from 'lucide-react'
-import { api, apiStream, exportText } from './api.js'
+import { api, exportText } from './api.js'
 import { Composer, Dialog, Mark, Thread } from './components.jsx'
-import { Auth, FindChats, Settings, Summariser, Usage } from './pages.jsx'
+import { Auth, FindChats, Settings, Usage } from './pages.jsx'
 import { findTool, toolDraft } from '../../shared/tools.js'
 import { ToolForm, ToolsDirectory } from './tools.jsx'
 import './styles.css'
@@ -38,8 +36,6 @@ import './studio.css'
 import { Studio, readSource, withSource } from './studio.jsx'
 import { studio } from '../../shared/studio.js'
 import { PresenterLogin } from './presenter.jsx'
-import { Review } from './review.jsx'
-import './review.css'
 
 const starters = [
   {
@@ -64,8 +60,7 @@ const starters = [
     prompt: 'Make a three-day revision plan for my exams.',
   },
 ]
-const names = { chat: 'Chat', summary: 'Summariser', tools: 'AI tools', settings: 'Settings', usage: 'Usage', review: 'Review queue' }
-const emptySource = { text: '', name: '' }
+const names = { chat: 'Chat', tools: 'AI tools', settings: 'Settings', usage: 'Usage' }
 function getLast(id) {
   try {
     return sessionStorage.getItem('askai:last:' + id)
@@ -93,9 +88,7 @@ function App() {
   const [items, setItems] = useState([]),
     [chat, setChat] = useState(null),
     [messages, setMessages] = useState([])
-  const [draft, setDraft] = useState(''),
-    [source, setSource] = useState(emptySource),
-    [format, setFormat] = useState('Overview')
+  const [draft, setDraft] = useState('')
   const [toolDrafts, setToolDrafts] = useState({})
   const [lab, setLab] = useState({})
   const activeTool = findTool(page)
@@ -107,9 +100,7 @@ function App() {
   const [error, setError] = useState(''),
     [dialogError, setDialogError] = useState(''),
     [busy, setBusy] = useState(false),
-    [pending, setPending] = useState(''),
-    [streamText, setStreamText] = useState(''),
-    [reviewDue, setReviewDue] = useState(0)
+    [pending, setPending] = useState('')
   const [dark, setDark] = useState(() => {
     try {
       return localStorage.getItem('askai:theme') === 'dark'
@@ -122,8 +113,7 @@ function App() {
     menu = useRef(null),
     drawerOpener = useRef(null),
     drawerCloser = useRef(null),
-    requestCache = useRef(null),
-    stopper = useRef(null)
+    requestCache = useRef(null)
   const navVersion = useRef(0),
     historyVersion = useRef(0)
   const user = session?.user
@@ -180,20 +170,6 @@ function App() {
       localStorage.setItem('askai:theme', dark ? 'dark' : 'light')
     } catch {}
   }, [dark])
-  const refreshReview = useCallback(() => {
-    api('/review/stats')
-      .then((stats) => setReviewDue(stats.due))
-      .catch(() => {})
-  }, [])
-  useEffect(() => {
-    if (!user) {
-      setReviewDue(0)
-      return
-    }
-    refreshReview()
-    window.addEventListener('askai:review', refreshReview)
-    return () => window.removeEventListener('askai:review', refreshReview)
-  }, [user?.id, refreshReview])
   const loadList = useCallback(async () => {
     const epoch = ++historyVersion.current
     const rows = await api('/chats')
@@ -328,18 +304,8 @@ function App() {
       setPending(payload.message)
       setDraft(payload.message)
     }
-    const stop = new AbortController()
-    stopper.current = stop
-    setStreamText('')
     try {
-      const body = { ...payload, requestId: requestCache.current.id }
-      const data =
-        kind === 'chat'
-          ? await apiStream('/turns/stream', body, {
-              signal: stop.signal,
-              onDelta: (piece) => setStreamText((text) => text + piece),
-            })
-          : await api('/turns', 'POST', body)
+      const data = await api('/turns', 'POST', { ...payload, requestId: requestCache.current.id })
       setChat(data.chat)
       setMessages(data.messages)
       setPage('chat')
@@ -348,7 +314,6 @@ function App() {
       setLast(user.id, data.chat.id)
       if (session.presentation && data.messages.at(-1)?.engine === 'gemini')
         setSession(current => ({ ...current, answered: true }))
-      if (kind === 'summary') setSource(emptySource)
       if (kind === 'tool') setToolDrafts((previous) => {
         const next = { ...previous }
         delete next[payload.toolId]
@@ -358,11 +323,7 @@ function App() {
       setItems((old) => [data.chat, ...old.filter((c) => c.id !== data.chat.id)])
       historyVersion.current++
     } catch (e) {
-      if (e.name === 'AbortError') {
-        // The server released this request when the connection closed, so the next try needs a new ID.
-        requestCache.current = null
-        setError('Stopped. Your message is still in the box, so you can edit it or send it again.')
-      } else setError(e.message)
+      setError(e.message)
       if (e.status === 401) {
           if (session.presentation) setSession({ ...session, user: null })
           else showDialog('login')
@@ -371,8 +332,6 @@ function App() {
       lock.current = false
       setBusy(false)
       setPending('')
-      setStreamText('')
-      stopper.current = null
     }
   }
   async function runStudio(payload) {
@@ -385,7 +344,7 @@ function App() {
       const data = await api('/studio', 'POST', {...payload,requestId:crypto.randomUUID()})
       historyVersion.current++
       setItems(old=>[data.chat,...old.filter(c=>c.id!==data.chat.id)])
-      setSession(current=>({...current,answered:true}))
+      if (data.messages.at(-1)?.engine === 'gemini') setSession(current=>({...current,answered:true}))
       return data
     } catch(e) {
       if(e.status===401){
@@ -442,22 +401,15 @@ function App() {
       setBusy(false)
     }
   }
-  function receivedFile(e) {
+  async function receivedFile(e) {
     const selected = e.target.files?.[0]
     e.target.value = ''
-    handleFile(selected)
-  }
-  async function handleFile(selected) {
     if (!selected) return
-    navigate('summary')
     try {
-      const material=await readSource(selected)
-      if(material.attachment){
-        const target=page!=='summary'&&selected.type.startsWith('image/')?'analyze':'condense'
-        setLab(old=>withSource(old,target==='analyze'?'analyze':'study',material))
-        navigate(target)
-      }else setSource(material)
-      setError('')
+      const material = await readSource(selected)
+      const image = material.attachment?.mimeType.startsWith('image/')
+      setLab(old => withSource(old, image ? 'analyze' : 'study', material))
+      navigate(image ? 'analyze' : 'condense')
     } catch (err) {
       setError(err.message)
     }
@@ -471,7 +423,6 @@ function App() {
       setMessages([])
       setChat(null)
       setDraft('')
-      setSource(emptySource)
       setToolDrafts({})
       setLab({})
     }
@@ -479,7 +430,7 @@ function App() {
     requestCache.current = null
     setError('')
     setDialog('')
-    setPage((current) => findTool(current) || studio[current] || current === 'review' ? current : 'chat')
+    setPage((current) => findTool(current) || studio[current] ? current : 'chat')
     setSession(s)
   }
   async function logout() {
@@ -517,7 +468,6 @@ function App() {
         )}
       </main>
     )
-  const stopChat = () => stopper.current?.abort()
   const empty = !chat && !pending
   const composer = (
     <Composer
@@ -530,8 +480,6 @@ function App() {
       mode={session.mode}
       onAttach={() => fileInput.current?.click()}
       onConnection={() => navigate('settings', 'Connection')}
-      onStop={stopChat}
-      onFile={handleFile}
     />
   )
   return (
@@ -573,22 +521,6 @@ function App() {
           </button>
           <button className={studio[page]?.[2]==='Study'?'active':''} disabled={busy} onClick={()=>navigate('ask')}>
             <BookOpen size={17}/> Study studio
-          </button>
-          <button className={page === 'review' ? 'active' : ''} disabled={busy} onClick={() => navigate('review')}>
-            <Layers3 size={17} /> Review queue
-            {reviewDue > 0 && (
-              <span className="review-badge" aria-label={reviewDue + ' due'}>
-                {reviewDue > 99 ? '99+' : reviewDue}
-              </span>
-            )}
-          </button>
-          <button
-            className={page === 'summary' ? 'active' : ''}
-            disabled={busy}
-            onClick={() => navigate('summary')}
-          >
-            <FileText size={17} />
-            Summariser
           </button>
           <button
             className={page === 'usage' ? 'active' : ''}
@@ -784,7 +716,7 @@ function App() {
               )}
             </div>
             <div className="thread-scroll">
-              <Thread messages={messages} pending={pending} name={user.name} streaming={streamText} />
+              <Thread localPreview={!session.presentation} messages={messages} pending={pending} name={user.name} />
             </div>
             <div className="sticky-compose">{composer}</div>
           </>
@@ -792,8 +724,6 @@ function App() {
           <div className="tool-scroll" key={page}>
             {page === 'tools' ? (
               <ToolsDirectory open={(id) => id === 'chat' ? newChat() : navigate(id)} />
-            ) : page === 'review' ? (
-              <Review open={navigate} onChange={refreshReview} />
             ) : studio[page] ? (
               <Studio id={page} lab={lab} setLab={setLab} open={navigate} run={runStudio}
                 session={session} busy={busy} signIn={()=>showDialog('login')}/>
@@ -808,21 +738,6 @@ function App() {
                 connect={() => navigate('settings', 'Connection')}
                 signIn={() => showDialog('login')}
               />
-            ) : page === 'summary' ? (
-              <Summariser
-                study={()=>{setLab(old=>withSource(old,'study',source));navigate('condense')}}
-                source={source}
-                setSource={setSource}
-                format={format}
-                setFormat={setFormat}
-                mode={session.mode}
-                onPick={() => fileInput.current?.click()}
-                onFile={handleFile}
-                run={() => send({ kind: 'summary', message: source.text.trim(), format, filename: source.name })}
-                busy={busy}
-                error={error}
-                setError={setError}
-              />
             ) : page === 'settings' ? (
               <Settings
                 key={section + user.id}
@@ -833,7 +748,7 @@ function App() {
             ) : (
               <Usage user={user} />
             )}
-            {error && page !== 'summary' && !activeTool && (
+            {error && !activeTool && (
               <p className="error page-width" role="alert">
                 {error}
               </p>
