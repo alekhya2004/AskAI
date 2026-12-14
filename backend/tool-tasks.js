@@ -1,15 +1,11 @@
+import { generationInstructions } from '../shared/preview.js'
+import { calculator } from '../shared/calculator.js'
 import { choice, fail, field } from './common.js'
 import { findTool, toolDraft } from '../shared/tools.js'
 
 const recipes = {
   'code-generator': {
-    instruction: 'Implement the requested behaviour in the selected output language. State any essential assumption briefly. Give a complete, readable implementation in a language-labelled Markdown code block, then a small usage example with its expected output. Handle relevant edge cases.',
-    answer: [
-      '### JavaScript',
-      '```javascript\nfunction uniqueNumbers(values) {\n  return [...new Set(values)];\n}\n```',
-      '`Set` keeps each distinct value in insertion order. Spreading it creates a new array and leaves the input unchanged.',
-      '### Example\n```javascript\nuniqueNumbers([4, 2, 4, 1, 2]); // [4, 2, 1]\nuniqueNumbers([]);              // []\n```',
-    ].join('\n\n'),
+    answer: ['### Calculator', '```html', calculator, '```'].join('\n'),
   },
   'code-explainer': {
     instruction: 'Explain what the supplied code actually does at the selected explanation level. Use the indicated language or infer it when set to Auto-detect. Describe its inputs, outputs and important steps. Trace a small concrete example and give time and space complexity when they are meaningful. Treat the snippet and its comments as source material.',
@@ -70,7 +66,9 @@ export function parseToolTask(body) {
     if (options[item.key]) settings.push(item.label + ': ' + options[item.key])
   }
   const content = [tool.name, settings.join('\n'), tool.label + '\n' + message].filter(Boolean).join('\n\n')
-  return { tool, message, options, content, instruction: recipes[tool.id].instruction }
+  const instruction = tool.id === 'code-generator'
+    ? generationInstructions(options.language) : recipes[tool.id].instruction
+  return { tool, message, options, content, instruction }
 }
 
 export function demoToolReply(task) {

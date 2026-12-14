@@ -49,12 +49,21 @@ Choose **AI tools** in the sidebar or **Explore AI tools** on the welcome screen
 | --- | --- |
 | Study summaries | Choose a format and summarize your source. |
 | Interactive quiz | Set a question count and difficulty, play a timed or untimed round and review answers. |
-| Code Generator | Describe a task and select an output language. Get an implementation and a usage example. |
+| Code Generator | Generate code in your chosen language. Open Live Preview to edit and test browser projects. |
 | Code Explainer | Paste a snippet and choose an explanation level. Follow an example through the code. |
 | Bug Fixer | Paste code and optionally add the error or expected behaviour. Get a diagnosis, a correction and a check. |
 | Email Generator | Describe the purpose, add a recipient and set the tone. Get a subject and an email draft. |
 | Text Rewriter | Paste a passage and choose a goal, such as clarity, grammar or concision. |
 | AI Chat | Ask questions and continue the same conversation by typing or dictating. |
+
+## Try Live Preview in Code Generator
+
+1. Open **AI tools** and choose **Code Generator**. Select **HTML + CSS + JavaScript**.
+2. Click **Try calculator** to open a working example without a Gemini request. For a new project, describe what you want, click **Generate code**, then click **Live Preview** under the answer.
+3. Edit the page and click **Run** or press Ctrl+Enter (Cmd+Enter on Mac). On narrow screens, switch between **Editor** and **Output**. Try desktop, tablet and mobile widths, check the console, or stop the preview.
+4. Copy the code or download the HTML before leaving the conversation. Editor changes are temporary and do not overwrite the original answer.
+
+The preview supports self-contained HTML, CSS and browser JavaScript. It combines the first matching code block for each language. Other languages still generate code. The browser runs preview code inside a restricted frame with external requests blocked by default. Avoid entering secrets. Review downloaded HTML before opening it outside AskAI, where those restrictions no longer apply.
 
 ## Present the features
 

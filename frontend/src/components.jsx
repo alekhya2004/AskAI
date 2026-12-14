@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react'
 import Markdown from 'react-markdown'
-import { SandboxDrawer, useCodeSandbox } from './CodeSandbox.jsx'
+import { CodeResult } from './CodeSandbox.jsx'
+import { outputLanguage } from '../../shared/preview.js'
 import { ArrowUp, AudioLines, Check, Copy, Mic, Paperclip, Square, Volume2, X } from 'lucide-react'
 
 export function Mark({ hero = false }) {
@@ -209,7 +210,6 @@ export function Composer({ draft, setDraft, send, busy, onAttach, error, setErro
   )
 }
 export function Thread({ messages, pending, name, localPreview }) {
-  const sandbox = useCodeSandbox()
   const bottom = useRef(null)
   const [copied, setCopied] = useState(null),
     [speaking, setSpeaking] = useState(null),
@@ -246,7 +246,7 @@ export function Thread({ messages, pending, name, localPreview }) {
   }
   return (
     <div className="transcript" role="log" aria-label="Conversation" aria-live="polite">
-      {messages.map((m) => (
+      {messages.map((m,index) => (
         <article key={m.seq_no} className={'message ' + m.speaker}>
           <div className="message-by">
             {m.speaker === 'user' ? <span className="tiny-avatar">{(name || 'Y')[0]}</span> : <Mark />}
@@ -258,8 +258,9 @@ export function Thread({ messages, pending, name, localPreview }) {
           ) : (
             <>
               <div className="prose">
-                <Markdown skipHtml components={localPreview ? sandbox.markdownComponents : undefined}>{m.content}</Markdown>
+                <Markdown skipHtml>{m.content}</Markdown>
               </div>
+              <CodeResult markdown={m.content} language={outputLanguage(messages[index-1])} local={localPreview}/>
               <div className="message-tools">
                 <button onClick={() => copy(m)} title="Copy reply" aria-label="Copy reply">
                   {copied === m.seq_no ? <Check size={15} /> : <Copy size={15} />}
@@ -295,7 +296,6 @@ export function Thread({ messages, pending, name, localPreview }) {
           {error}
         </p>
       )}
-      {localPreview && <SandboxDrawer preview={sandbox.preview} onClose={sandbox.closePreview} />}
       <div ref={bottom} />
     </div>
   )

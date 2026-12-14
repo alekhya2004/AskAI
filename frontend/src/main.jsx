@@ -201,7 +201,7 @@ function App() {
   }, [user?.id, loadList])
   useEffect(() => {
     function key(e) {
-      if (dialog) return
+      if (dialog || document.querySelector('dialog.preview-window[open]')) return
       if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k' && user && !lock.current) {
         e.preventDefault()
         setDialog('search')
@@ -716,7 +716,7 @@ function App() {
               )}
             </div>
             <div className="thread-scroll">
-              <Thread localPreview={!session.presentation} messages={messages} pending={pending} name={user.name} />
+              <Thread key={chat?.id} localPreview={!session.presentation} messages={messages} pending={pending} name={user.name} />
             </div>
             <div className="sticky-compose">{composer}</div>
           </>

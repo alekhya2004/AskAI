@@ -2,9 +2,9 @@
 
 ## Update the existing Singapore service
 
-1. Extract AskAI-20-Tools-Update.zip. It contains the changes for alekhya2004/AskAI from revision ca665f3. If your copy has newer edits, compare them before merging. Keep a copy of anything you need from the current workspace since redeployment can reset the default SQLite database.
+1. Extract AskAI-Code-Preview-Update.zip. It contains the changes for alekhya2004/AskAI from revision ef2bc59. If your copy has newer edits, compare them before merging. Keep a copy of anything you need from the current workspace since redeployment can reset the default SQLite database.
 2. Open [Upload files](https://github.com/alekhya2004/AskAI/upload/main) while signed in to the correct account. Drag the extracted contents together into the repository root. Include the folders with their inner structure intact. Do not upload the ZIP itself, an enclosing folder, passwords, API keys, databases or node_modules.
-3. Confirm the paths include live/server.mjs, live/web/index.html, live/web/assets and backend/schema.sql. Commit to main. The update includes prebuilt files for Render and the local launcher. Old files with different hashes can be left alone because each index references its new assets.
+3. Confirm the paths include live/server.mjs, live/web/index.html, live/web/assets, frontend/src and shared. Commit to main. The update includes prebuilt files for Render and the local launcher. Old files with different hashes can be left alone because each index references its new assets.
 4. In [Render](https://dashboard.render.com/) open your existing Singapore Web Service. Keep the repository root, Node 24, main branch and the same private GEMINI_API_KEY and PRESENTER_PASSWORD. Leave those values in Environment. Do not post them to GitHub. You do not need a new Blueprint.
 5. If necessary, use the following commands in Settings.
 
@@ -18,6 +18,12 @@
 
 6. Check Events for the new commit. If it did not start automatically, use Manual Deploy and Deploy latest commit. When the status reads Live, open [AskAI](https://askai-presentation-sg.onrender.com/) in a private browser window. Sign in with your presenter password. Check for Study studio in the sidebar. Open AI tools and check that it lists 20 entries across Study, Visual, Developer, Professional and General. A green service status confirms startup only. Send a new question and check for a real answer.
 7. If deployment fails, check the first error under Logs. Missing files usually mean the contents were nested inside another folder. Use a previous successful deployment to roll back if needed. Never include credentials in shared screenshots.
+
+## Test the new preview
+
+Choose **AI tools → Code Generator → Try calculator**. Enter 7 + 5 and press =. The result should be 12. This example works without a Gemini request.
+
+For a live generation, select **HTML + CSS + JavaScript** and ask for a study timer with Start, Pause and Reset buttons. Choose **Generate code** and then **Live Preview** under the response. Test a button, edit the title and click **Run** again. Switch to mobile width and download the page if you want to keep the changes.
 
 ## Five-minute demo
 

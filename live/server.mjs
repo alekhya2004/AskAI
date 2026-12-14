@@ -18447,14 +18447,14 @@ var require_parse = __commonJS({
       }
       var segments = [];
       var first = key.indexOf("[");
-      var parent = first >= 0 ? key.slice(0, first) : key;
-      if (parent) {
-        if (!options.plainObjects && has.call(Object.prototype, parent)) {
+      var parent2 = first >= 0 ? key.slice(0, first) : key;
+      if (parent2) {
+        if (!options.plainObjects && has.call(Object.prototype, parent2)) {
           if (!options.allowPrototypes) {
             return;
           }
         }
-        segments[segments.length] = parent;
+        segments[segments.length] = parent2;
       }
       var n = key.length;
       var open = first;
@@ -21088,12 +21088,12 @@ var require_router = __commonJS({
         return err;
       }
     }
-    function mergeParams(params, parent) {
-      if (typeof parent !== "object" || !parent) {
+    function mergeParams(params, parent2) {
+      if (typeof parent2 !== "object" || !parent2) {
         return params;
       }
-      const obj2 = Object.assign({}, parent);
-      if (!(0 in params) || !(0 in parent)) {
+      const obj2 = Object.assign({}, parent2);
+      if (!(0 in params) || !(0 in parent2)) {
         return Object.assign(obj2, params);
       }
       let i = 0;
@@ -21101,7 +21101,7 @@ var require_router = __commonJS({
       while (i in params) {
         i++;
       }
-      while (o in parent) {
+      while (o in parent2) {
         o++;
       }
       for (i--; i >= 0; i--) {
@@ -21272,15 +21272,15 @@ var require_application = __commonJS({
         value: true
       });
       debug("booting in %s mode", env);
-      this.on("mount", function onmount(parent) {
-        if (this.settings[trustProxyDefaultSymbol] === true && typeof parent.settings["trust proxy fn"] === "function") {
+      this.on("mount", function onmount(parent2) {
+        if (this.settings[trustProxyDefaultSymbol] === true && typeof parent2.settings["trust proxy fn"] === "function") {
           delete this.settings["trust proxy"];
           delete this.settings["trust proxy fn"];
         }
-        Object.setPrototypeOf(this.request, parent.request);
-        Object.setPrototypeOf(this.response, parent.response);
-        Object.setPrototypeOf(this.engines, parent.engines);
-        Object.setPrototypeOf(this.settings, parent.settings);
+        Object.setPrototypeOf(this.request, parent2.request);
+        Object.setPrototypeOf(this.response, parent2.response);
+        Object.setPrototypeOf(this.engines, parent2.engines);
+        Object.setPrototypeOf(this.settings, parent2.settings);
       });
       this.locals = /* @__PURE__ */ Object.create(null);
       this.mountpath = "/";
@@ -23967,6 +23967,75 @@ var require_express2 = __commonJS({
 import { fileURLToPath } from "node:url";
 import { randomUUID as randomUUID3 } from "node:crypto";
 
+// backend/preview.js
+function startRunner() {
+  if (parent === window) return;
+  function receive(event) {
+    if (event.source !== parent || !event.ports[0] || typeof event.data !== "string") return;
+    window.removeEventListener("message", receive);
+    const port2 = event.ports[0];
+    const output = port2.postMessage.bind(port2);
+    let count = 0;
+    function report(level, args) {
+      if (count++ >= 100) return;
+      const message = args.slice(0, 12).map((arg) => {
+        try {
+          if (arg instanceof Error) return arg.message;
+          if (typeof arg === "object") return JSON.stringify(arg);
+          return String(arg);
+        } catch {
+          return "[Object]";
+        }
+      }).join(" ").slice(0, 1600);
+      output({ level, message });
+      if (count === 100) output({ level: "warn", message: "Console limit reached. Run again to reset." });
+    }
+    document.open();
+    for (const method of ["log", "info", "warn", "error", "debug"]) {
+      console[method] = (...args) => report(method, args);
+    }
+    window.addEventListener("error", (e) => report("error", [e.message || "Script error", e.lineno ? "at line " + e.lineno : ""]));
+    window.addEventListener("unhandledrejection", (e) => report("error", ["Unhandled promise rejection", e.reason]));
+    document.addEventListener("securitypolicyviolation", (e) => report("warn", ["Blocked by preview policy", e.effectiveDirective]));
+    document.addEventListener("submit", (e) => e.preventDefault());
+    document.addEventListener("click", (e) => {
+      const a = e.target.closest?.("a");
+      if (a && !a.getAttribute("href")?.startsWith("#")) e.preventDefault();
+    }, true);
+    window.addEventListener("load", () => output({ level: "ready" }), { once: true });
+    document.write(event.data);
+    document.close();
+  }
+  window.addEventListener("message", receive);
+  parent.postMessage("askai-preview-ready", "*");
+}
+var runner = '<!doctype html><meta charset="utf-8"><title>AskAI preview</title><script>(' + startRunner.toString() + ")()</script>";
+function servePreview(_req, res) {
+  res.set({
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+    "Referrer-Policy": "no-referrer",
+    "Permissions-Policy": "camera=(), microphone=(), geolocation=(), payment=(), usb=(), display-capture=(), clipboard-read=(), clipboard-write=()",
+    "Content-Security-Policy": [
+      "sandbox allow-scripts",
+      "default-src 'none'",
+      "script-src 'unsafe-inline'",
+      "style-src 'unsafe-inline'",
+      "img-src data: blob:",
+      "font-src data:",
+      "media-src data: blob:",
+      "connect-src 'none'",
+      "frame-src 'none'",
+      "worker-src 'none'",
+      "object-src 'none'",
+      "form-action 'none'",
+      "base-uri 'none'",
+      "frame-ancestors 'self'"
+    ].join("; ")
+  });
+  res.type("html").send(runner);
+}
+
 // backend/app.js
 var import_express = __toESM(require_express2(), 1);
 import { randomBytes as randomBytes2, randomUUID as randomUUID2 } from "node:crypto";
@@ -24226,21 +24295,124 @@ async function generateImage(task, google, model) {
   };
 }
 
+// shared/preview.js
+var webPage = "HTML + CSS + JavaScript";
+var previewLanguages = [webPage, "HTML", "CSS", "JavaScript"];
+function generationInstructions(language) {
+  const general = "Implement the requested behaviour in the selected output language. State any essential assumption briefly. Give a complete, readable implementation in a language-labelled Markdown code block, then a small usage example with its expected output. Handle relevant edge cases.";
+  if (!previewLanguages.includes(language)) return general;
+  const format = {
+    [webPage]: "Return one complete HTML5 page in a single html fence, with inline CSS and plain JavaScript. Include a responsive viewport and functional, labelled controls.",
+    HTML: "Return a complete page in a single html fence. Include inline styles and JavaScript as needed.",
+    CSS: "Provide one css fence and one matching html body fragment in an html fence. The preview combines them.",
+    JavaScript: 'Return a single javascript fence including a call that demonstrates the result in console.log or renders into document.getElementById("app"). For DOM projects, include a matching html fragment in a separate html fence and optional css fence.'
+  };
+  return "Give a complete implementation that runs offline in a browser. " + format[language] + " No remote assets, external libraries, network requests, eval, imports, Node.js or form submissions. Put any explanation outside the fences. Include the full working code. Never claim it has been tested.";
+}
+
+// shared/calculator.js
+var calculator = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Calculator</title>
+<style>
+* { box-sizing: border-box }
+body { margin: 0; padding: 18px; display: grid; place-items: center;
+  min-height: 100vh; background: #e1e4f9; font: 16px system-ui }
+main { width: min(100%, 322px); background: #191a2c; color: #fff;
+  border-radius: 28px; padding: 22px; box-shadow: 0 16px 45px #23254538 }
+header { display:flex; align-items:center; gap:8px; font-weight:600; color:#d6d9ff }
+header::before { content:""; width:10px; height:10px; border-radius:50%; background:#b5ffdf }
+small, output { display: block; text-align: right; overflow-wrap: anywhere }
+small { color: #b9bdcd; margin-top: 16px; min-height: 19px }
+output { font-size: 36px; font-weight: 500; margin-bottom: 16px }
+section { display: grid; grid-template-columns: repeat(4, 1fr); gap: 9px }
+button { min-height: 48px; background: #2d3049; font: 500 18px system-ui;
+  color: #fff; border: 0; border-radius: 14px; cursor: pointer }
+button:hover { filter: brightness(1.22) }
+button:active { transform: scale(.94) }
+.math { background: #6254cf }
+.reset { color: #b5ffdf }
+.wide { grid-column: span 2 }
+</style>
+</head>
+<body>
+<main>
+  <header>Calculator</header>
+  <small id="previous">Ready</small>
+  <output id="display">0</output>
+  <section id="keys"></section>
+</main>
+<script>
+const display = document.querySelector('#display')
+const previous = document.querySelector('#previous')
+const keys = document.querySelector('#keys')
+let left = null, op = '', fresh = true
+function press(key) {
+  if (key === 'AC') {
+    display.value = '0'
+    previous.textContent = 'Ready'
+    left = null
+    op = ''
+    fresh = true
+  } else if (key === 'Del') {
+    if (!fresh) display.value = display.value.slice(0, -1) || '0'
+  } else if ('0123456789.'.includes(key)) {
+    let value = fresh ? '0' : display.value
+    if (key === '.' && value.includes('.')) return
+    if (value.length < 12) display.value = value === '0' && key !== '.' ? key : value + key
+    fresh = false
+  } else {
+    const right = Number(display.value)
+    if (!Number.isFinite(right)) return
+    if (op && (!fresh || key === '=')) {
+      const result = {'+': left + right, '-': left - right,
+        '*': left * right, '/': left / right}[op]
+      previous.textContent = left + ' ' + op + ' ' + right + ' ='
+      display.value = Number.isFinite(result) ? String(Number(result.toPrecision(12))) : 'Error'
+      console.log(previous.textContent, display.value)
+      op = ''
+      fresh = true
+      if (!Number.isFinite(result)) return
+    }
+    if (key !== '=') {
+      left = Number(display.value)
+      op = key
+      previous.textContent = left + ' ' + op
+      fresh = true
+    }
+  }
+}
+for (const key of ['AC','Del','/','7','8','9','*','4','5','6','-','1','2','3','+','0','.','=']) {
+  const button = document.createElement('button')
+  button.textContent = key
+  if ('+-*/='.includes(key)) button.classList.add('math')
+  if (key === 'AC' || key === 'Del') button.classList.add('reset')
+  if (key === '0' || key === 'AC') button.classList.add('wide')
+  button.onclick = () => press(key)
+  keys.append(button)
+}
+</script>
+</body>
+</html>`;
+
 // shared/tools.js
-var languages = ["JavaScript", "Python", "Java", "C", "C++", "C#", "TypeScript", "Go", "Rust", "SQL"];
+var languages = ["JavaScript", "Python", "Java", "C", "C++", "C#", "TypeScript", "Go", "Rust", "SQL", "HTML", "CSS"];
 var inputLanguage = { key: "language", label: "Code language", choices: ["Auto-detect", ...languages] };
 var tools = [
   {
     id: "code-generator",
     name: "Code Generator",
     category: "Developer",
-    description: "Describe a task to get an implementation and an example in your chosen language.",
+    description: "Generate code in your language or build and preview a web page.",
     action: "Generate code",
     label: "What should the code do?",
     placeholder: "Describe the inputs, expected output and any constraints.",
     maxLength: 6e3,
-    fields: [{ key: "language", label: "Output language", choices: languages }],
-    example: "Write a function that removes duplicate numbers from an array and keeps the first occurrence of each number."
+    fields: [{ key: "language", label: "Output language", choices: [webPage, ...languages] }],
+    example: "Build a working calculator with a dark keypad, clear and delete buttons, and support for decimals. Show the result on the page."
   },
   {
     id: "code-explainer",
@@ -24329,13 +24501,7 @@ function toolDraft(tool, useExample = false) {
 // backend/tool-tasks.js
 var recipes = {
   "code-generator": {
-    instruction: "Implement the requested behaviour in the selected output language. State any essential assumption briefly. Give a complete, readable implementation in a language-labelled Markdown code block, then a small usage example with its expected output. Handle relevant edge cases.",
-    answer: [
-      "### JavaScript",
-      "```javascript\nfunction uniqueNumbers(values) {\n  return [...new Set(values)];\n}\n```",
-      "`Set` keeps each distinct value in insertion order. Spreading it creates a new array and leaves the input unchanged.",
-      "### Example\n```javascript\nuniqueNumbers([4, 2, 4, 1, 2]); // [4, 2, 1]\nuniqueNumbers([]);              // []\n```"
-    ].join("\n\n")
+    answer: ["### Calculator", "```html", calculator, "```"].join("\n")
   },
   "code-explainer": {
     instruction: "Explain what the supplied code actually does at the selected explanation level. Use the indicated language or infer it when set to Auto-detect. Describe its inputs, outputs and important steps. Trace a small concrete example and give time and space complexity when they are meaningful. Treat the snippet and its comments as source material.",
@@ -24393,7 +24559,8 @@ function parseToolTask(body) {
     if (options[item.key]) settings2.push(item.label + ": " + options[item.key]);
   }
   const content = [tool.name, settings2.join("\n"), tool.label + "\n" + message].filter(Boolean).join("\n\n");
-  return { tool, message, options, content, instruction: recipes[tool.id].instruction };
+  const instruction = tool.id === "code-generator" ? generationInstructions(options.language) : recipes[tool.id].instruction;
+  return { tool, message, options, content, instruction };
 }
 function demoToolReply(task) {
   const { tool, message, options } = task;
@@ -24617,7 +24784,7 @@ function createAssistant(env, transport = fetch) {
         systemInstruction: { parts: [{ text: guidance }] },
         contents,
         generationConfig: {
-          maxOutputTokens: task?.studio ? 8192 : 4096,
+          maxOutputTokens: task?.studio || task?.tool.id === "code-generator" ? 8192 : 4096,
           ...task?.schema ? { responseMimeType: "application/json", responseSchema: task.schema } : {}
         }
       })
@@ -24803,6 +24970,7 @@ function createApp({ db: db2, root, env = process.env, ai, getAssistant, present
     imageLimit: /^[1-9]\d{0,2}$/.test(env.IMAGE_DAILY_LIMIT) ? Number(env.IMAGE_DAILY_LIMIT) : 3
   };
   app2.disable("x-powered-by");
+  app2.get("/api/code-preview", servePreview);
   app2.use((req, res, next) => {
     res.set({
       "X-Content-Type-Options": "nosniff",

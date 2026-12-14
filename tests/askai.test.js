@@ -152,7 +152,7 @@ test('All five tool examples save independent chats, and retries or invalid draf
   const { call } = await fixture(t)
   const cookie = await guest(call)
   const answerMarkers = {
-    'code-generator': /function uniqueNumbers/,
+    'code-generator': /<title>Calculator/,
     'code-explainer': /prefix sum/,
     'bug-fixer': /i < values\.length/,
     'email-generator': /Dear Professor Sen,/,
